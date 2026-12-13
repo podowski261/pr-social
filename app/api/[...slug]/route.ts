@@ -41,6 +41,10 @@ async function handle(req: Request, route: string) {
       return null;
     }
   };
+  const hasEncrypted = async () => {
+    const { data } = await supabase.from("profiles").select("token_enc").eq("user_id", uid).maybeSingle();
+    return !!data?.token_enc;
+  };
   const logRow = (t: any, status: string, reward: number) =>
     supabase.from("task_history").insert({
       user_id: uid, service_id: t.service_id, platform: t.platform, action: t.action,
@@ -51,10 +55,12 @@ async function handle(req: Request, route: string) {
     // ---------------- tsy mila token PR.SOCIAL
     if (route === "status") {
       const token = await getToken();
+      const unreadable = !token && (await hasEncrypted());
       const { data: act } = await supabase.from("active_tasks").select("*").eq("user_id", uid);
       const active: Record<string, unknown> = {};
-      (act || []).forEach((a) => (active[a.account] = toTask(a)));
-      return json({ has_token: !!token, user: u.user.email, active });
+      (act || []).filter((a) => Date.now() - new Date(a.taken_at).getTime() < ASSIGN_TTL * 1000)
+        .forEach((a) => (active[a.account] = toTask(a)));
+      return json({ has_token: !!token, token_unreadable: unreadable, user: u.user.email, active });
     }
     if (route === "health") {
       try {
@@ -79,8 +85,7 @@ async function handle(req: Request, route: string) {
       return json({ rows: (data || []).map(row) });
     }
     if (route === "history.csv") {
-      const { data } = await supabase.from("task_history").select("*").eq("user_id", uid)
-        .order("created_at", { ascending: true }).limit(20000);
+      const data = await fetchAll(supabase, "*", uid, true);
       const head = "time_utc,service_id,platform,action,account,order_id,status,reward";
       const lines = (data || []).map(row).map((r) =>
         [r.time_utc, r.service_id, r.platform, r.action, r.account, r.order_id, r.status, r.reward].map(csvCell).join(","));
@@ -123,7 +128,11 @@ async function handle(req: Request, route: string) {
       const service_id = Number(body.service_id);
       if (!account || !service_id) return json({ ok: false, error: "missing_params" });
       const { data: cur } = await supabase.from("active_tasks").select("*").eq("user_id", uid).eq("account", account).maybeSingle();
-      if (cur) return json({ ok: true, task: toTask(cur), resumed: true });
+      if (cur) {
+        const age = Date.now() - new Date(cur.taken_at).getTime();
+        if (age < (ASSIGN_TTL - 5) * 1000) return json({ ok: true, task: toTask(cur), resumed: true });
+        await supabase.from("active_tasks").delete().eq("user_id", uid).eq("account", account); // affectation expirée
+      }
       const [svcs, r] = await Promise.all([
         call(token, "GET", "/services").catch(() => ({ services: [] as any[] })),
         call(token, "GET", "/getOrder", { service_id, account_identity: account }),
@@ -194,9 +203,22 @@ const csvCell = (v: unknown) => {
 };
 const NOT_COUNTED = (s: string) => ["released", "ignored", "broken_link"].includes(s) || s.startsWith("error");
 
+const ASSIGN_TTL = 600;
+// PostgREST limite à ~1000 lignes par requête : on pagine.
+async function fetchAll(supabase: Awaited<ReturnType<typeof serverClient>>, cols: string, uid: string, asc: boolean) {
+  const out: any[] = [];
+  for (let from = 0; from < 100000; from += 1000) {
+    const { data } = await supabase.from("task_history").select(cols).eq("user_id", uid)
+      .order("created_at", { ascending: asc }).order("id", { ascending: asc }).range(from, from + 999);
+    if (!data || !data.length) break;
+    out.push(...data);
+    if (data.length < 1000) break;
+  }
+  return out;
+}
+
 async function stats(supabase: Awaited<ReturnType<typeof serverClient>>, uid: string) {
-  const { data } = await supabase.from("task_history").select("created_at,platform,action,status,reward")
-    .eq("user_id", uid).order("created_at", { ascending: false }).limit(20000);
+  const data = await fetchAll(supabase, "created_at,platform,action,status,reward", uid, false);
   const days: Record<string, { n: number; reward: number; failed: number }> = {};
   const svcs: Record<string, { n: number; reward: number }> = {};
   let total_n = 0, total_reward = 0, failed_total = 0;

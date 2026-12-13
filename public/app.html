@@ -138,9 +138,9 @@ function ico(n){const s=sv('svg',{class:'ic',viewBox:'0 0 24 24'});s.innerHTML=I
 
 async function api(path,body){
   const opt=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-PRDesk':'1'},body:JSON.stringify(body)};
-  const r=await fetch(path,opt);
+  let r;try{r=await fetch(path,opt)}catch(e){return{ok:false,error:'network_error'}}
   if(r.status===401&&!path.startsWith('/api/auth')){location.href='/login';return{ok:false,error:'unauthorized'}}
-  return r.json()}
+  try{return await r.json()}catch(e){return{ok:false,error:'server_error'}}}
 const ERR={unauthorized:'Veuillez vous reconnecter.',no_token:'Aucune clé API. Ajoutez-la dans Paramètres.',api_token_invalid:'Clé API invalide ou désactivée.',
  empty:'Aucune commande disponible pour le moment.',flood:'Trop rapide : veuillez patienter.',account_limit:'Limite du compte atteinte (attente).',
  account_paused:'Compte en pause (attente).',account_not_linked:'Compte non lié : ajoutez-le dans Comptes.',
@@ -352,7 +352,7 @@ async function diagKey(out){
 function viewSettings(m){
   const inp=el('input',{type:'password',placeholder:'prsa_...',style:'width:340px;max-width:100%',autocomplete:'off'});const out=el('div');
   m.append(el('div',{class:'card'},el('h2',{},'Clé API PR.SOCIAL'),
-    el('div',{class:'mut',style:'margin-bottom:10px'},S.status.has_token?'Une clé est enregistrée (elle n\'est plus affichée).':'Aucune clé pour l\'instant.'),
+    el('div',{class:'mut',style:'margin-bottom:10px'},S.status.token_unreadable?'La clé enregistrée est illisible (clé de chiffrement modifiée) : saisissez-la à nouveau.':S.status.has_token?'Une clé est enregistrée (elle n\'est plus affichée).':'Aucune clé pour l\'instant.'),
     el('div',{class:'row'},inp,
       el('button',{class:'btn pri',onclick:async()=>{const r=await api('/api/token',{token:inp.value});inp.value='';
         out.replaceChildren(el('div',{class:'msg '+(r.ok?'ok':'err')},r.ok?'Enregistrée.':errText(r)));if(r.ok)await loadBase()}},'Enregistrer'),
