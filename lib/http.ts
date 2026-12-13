@@ -15,3 +15,12 @@ export function sameOriginPost(req: Request): boolean {
   }
   return true;
 }
+
+/** Origin marina an'ny tranonkala (mijery header proxy Vercel), ho an'ny rohy ao amin'ny mailaka. */
+export function originOf(req: Request): string {
+  const h = req.headers;
+  const host = h.get("x-forwarded-host") || h.get("host") || new URL(req.url).host;
+  const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  const proto = h.get("x-forwarded-proto")?.split(",")[0] || (local ? "http" : "https");
+  return `${proto}://${host}`;
+}

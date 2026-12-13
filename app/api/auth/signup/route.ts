@@ -1,5 +1,5 @@
 import { serverClient } from "@/lib/supabase";
-import { json, sameOriginPost } from "@/lib/http";
+import { json, sameOriginPost, originOf } from "@/lib/http";
 
 export async function POST(req: Request) {
   if (!sameOriginPost(req)) return json({ ok: false, error: "forbidden" }, 403);
@@ -11,8 +11,18 @@ export async function POST(req: Request) {
   if (allowed.length && !allowed.includes(mail)) return json({ ok: false, error: "signup_closed" }, 403);
 
   const supabase = await serverClient();
-  const { data, error } = await supabase.auth.signUp({ email: mail, password: String(password) });
-  if (error) return json({ ok: false, error: "signup_failed", message: error.message }, 400);
+  const { data, error } = await supabase.auth.signUp({
+    email: mail,
+    password: String(password),
+    options: { emailRedirectTo: `${originOf(req)}/auth/callback` },
+  });
+  if (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "user_already_exists") return json({ ok: false, error: "user_exists" }, 400);
+    if (code === "weak_password") return json({ ok: false, error: "weak_password" }, 400);
+    if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit" || error.status === 429) return json({ ok: false, error: "rate_limited" }, 429);
+    return json({ ok: false, error: "signup_failed" }, 400);
+  }
   // raha mila fanamarinana mailaka ao amin'ny Supabase, tsy misy session
   return json({ ok: true, needs_confirmation: !data.session });
 }

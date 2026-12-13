@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR.SOCIAL Desk - Nouveau mot de passe</title>
+<style>
+:root{--bg:#0a0b0d;--card:#131418;--card2:#0e0f12;--line:#202228;--line2:#2a2d35;--tx:#e8e9ec;--mut:#7b7f8a;--ac:#d3f26a;--ac-tx:#12150a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,sans-serif;padding:16px}
+.card{width:380px;max-width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+h1{margin:0 0 4px;font-size:17px}p{margin:0 0 16px;color:var(--mut)}label{display:block;font-size:12px;color:var(--mut);margin:0 0 5px}
+input{width:100%;background:var(--card2);color:var(--tx);border:1px solid var(--line2);border-radius:9px;padding:11px 12px;font:inherit;margin-bottom:13px;outline:none}
+button{width:100%;border:0;border-radius:9px;padding:11px;font:inherit;font-weight:600;background:var(--ac);color:var(--ac-tx);cursor:pointer}
+button:disabled{opacity:.55}#m{display:none;margin-top:14px;padding:10px 12px;border-radius:9px;font-size:13px}
+#m.err{display:block;background:#2c1517;color:#f4b0b0}#m.ok{display:block;background:#17261a;color:#a6e6b0}
+</style>
+</head>
+<body>
+<form class="card" id="f">
+  <h1>Nouveau mot de passe</h1><p>Choisissez un nouveau mot de passe pour votre compte.</p>
+  <label for="p">Nouveau mot de passe</label><input id="p" type="password" autocomplete="new-password" placeholder="8 caractères minimum" required>
+  <label for="c">Confirmer</label><input id="c" type="password" autocomplete="new-password" required>
+  <button id="go" type="submit">Enregistrer</button><div id="m"></div>
+</form>
+<script>
+const $=s=>document.querySelector(s);
+const MSG={weak_or_missing:'8 caractères minimum.',weak_password:'Mot de passe trop faible.',same_password:'Choisissez un mot de passe différent de l\'ancien.',unauthorized:'Session expirée : redemandez un lien de réinitialisation.',update_failed:'Échec de la mise à jour.',forbidden:'Requête refusée. Rechargez la page.'};
+function show(t,c){const m=$('#m');m.textContent=t;m.className=c}
+$('#f').onsubmit=async e=>{e.preventDefault();
+  if($('#p').value!==$('#c').value)return show('Les deux mots de passe ne correspondent pas.','err');
+  $('#go').disabled=true;
+  const r=await fetch('/api/auth/update-password',{method:'POST',headers:{'Content-Type':'application/json','X-PRDesk':'1'},body:JSON.stringify({password:$('#p').value})});
+  const d=await r.json().catch(()=>({}));$('#go').disabled=false;
+  if(!d.ok)return show(MSG[d.error]||'Erreur.','err');
+  show('Mot de passe mis à jour. Redirection…','ok');setTimeout(()=>location.href='/',900)};
+</script>
+</body>
+</html>
