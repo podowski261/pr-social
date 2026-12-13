@@ -389,7 +389,10 @@ async function runDiag(out){
   add('Confirmation Instagram : '+(cf.ok?JSON.stringify(cf.data):'ERREUR '+cf.error));
   const txt=L.join('\n');
   out.replaceChildren(el('pre',{style:'background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:10px;max-height:340px;overflow:auto'},txt),
-    el('button',{class:'btn',style:'margin-top:8px',onclick:async e=>{try{await navigator.clipboard.writeText(txt);e.target.textContent='Copié'}catch(_){e.target.textContent='Copie impossible : sélectionnez le texte'}}},'Copier le rapport'))}
+    el('div',{class:'row',style:'margin-top:8px'},
+      el('button',{class:'btn',onclick:async e=>{try{await navigator.clipboard.writeText(txt);e.target.textContent='Copié'}catch(_){e.target.textContent='Copie impossible : sélectionnez le texte'}}},'Copier le rapport'),
+      el('button',{class:'btn pri',onclick:async e=>{let ok=true;try{await navigator.clipboard.writeText(txt)}catch(_){ok=false}
+        e.target.textContent=ok?'Rapport copié : collez-le dans le ticket':'Sélectionnez et copiez le texte, puis collez-le dans le ticket';window.open(SUPPORT,'_blank','noopener,noreferrer')}},'Envoyer au support PR.SOCIAL')))}
 function viewSettings(m){
   const diagOut=el('div');
   const inp=el('input',{type:'password',placeholder:'prsa_...',style:'width:340px;max-width:100%',autocomplete:'off'});const out=el('div');
@@ -403,7 +406,7 @@ function viewSettings(m){
     el('div',{class:'mut',style:'margin-top:10px'},'Stockée chiffrée (AES-256-GCM) dans Supabase, lisible uniquement par le serveur ; elle n\'est envoyée qu\'à api.pr.social. Ne la partagez avec personne.')),
     el('div',{class:'card'},el('h2',{},'Diagnostic'),
       el('div',{class:'mut',style:'margin-bottom:10px'},'Vérifie la clé, les comptes, les limites et les commandes ouvertes, puis produit un rapport à copier pour le support. Il ne contient jamais votre clé.'),
-      el('div',{class:'row'},el('button',{class:'btn pri',onclick:()=>runDiag(diagOut)},'Lancer le diagnostic')),diagOut),
+      el('div',{class:'row'},el('button',{class:'btn pri',onclick:()=>runDiag(diagOut)},'Lancer le diagnostic'),el('a',{class:'btn',href:SUPPORT,target:'_blank',rel:'noopener noreferrer',style:'text-decoration:none'},'Ouvrir le support')),diagOut),
     el('div',{class:'card'},el('h2',{},'Navigateur intégré (application de bureau)'),
       el('div',{class:'mut'},DESK?'Actif : les liens s\'ouvrent dans cette application. Les cookies/sessions sont séparés pour chaque compte (connexion une seule fois par compte).':'Seule l\'application de bureau (dossier "desktop" du dépôt) permet d\'ouvrir le navigateur dans l\'app, car Instagram et TikTok interdisent l\'affichage en iframe. Sur le site web, le lien s\'ouvre dans une petite fenêtre (popup).')),
     el('div',{class:'card'},el('h2',{},'Ce que ce logiciel ne fait pas'),
