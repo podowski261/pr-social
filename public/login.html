@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="mg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR.SOCIAL Desk - Hiditra</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#262b36;--tx:#e8eaf0;--mut:#8b93a7;--ac:#f97316}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+.card{width:360px;max-width:92vw;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+h1{margin:0 0 4px;font-size:18px}h1 span{color:var(--ac)}p{color:var(--mut);margin:0 0 16px}
+input{width:100%;background:#0f1115;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;font:inherit}
+button{width:100%;border:0;border-radius:8px;padding:10px;font:inherit;font-weight:600;cursor:pointer;margin-top:4px}
+.p{background:var(--ac);color:#111}.s{background:#232834;color:var(--tx)}
+#m{margin-top:12px;padding:10px;border-radius:8px;background:#232834;display:none}
+#m.err{background:#3b1717;color:#f4b0b0;display:block}#m.ok{background:#14351f;color:#9be8b8;display:block}
+</style>
+</head>
+<body>
+<form class="card" id="f">
+  <h1>PR<span>.</span>SOCIAL Desk</h1>
+  <p>Midira na mamoròna kaonty.</p>
+  <input id="e" type="email" placeholder="Mailaka" autocomplete="email" required>
+  <input id="p" type="password" placeholder="Tenimiafina (8+ tarehintsoratra)" autocomplete="current-password" minlength="8" required>
+  <button class="p" type="submit">Hiditra</button>
+  <button class="s" type="button" id="su">Mamoròna kaonty</button>
+  <div id="m"></div>
+</form>
+<script>
+const $=s=>document.querySelector(s);
+const MSG={invalid_credentials:'Mailaka na tenimiafina diso.',signup_closed:'Tsy misokatra ny famoronana kaonty.',weak_or_missing:'Fenoy ny mailaka sy ny tenimiafina (8+).',signup_failed:'Tsy nahomby ny famoronana kaonty.',forbidden:'Tsy nekena.'};
+function show(t,c){const m=$('#m');m.textContent=t;m.className=c}
+async function go(path){
+  show('…','ok');
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRDesk':'1'},body:JSON.stringify({email:$('#e').value,password:$('#p').value})});
+  const d=await r.json().catch(()=>({}));
+  if(!d.ok)return show(MSG[d.error]||d.message||'Hadisoana','err');
+  if(d.needs_confirmation)return show('Voaforona. Jereo ny mailakao hanamarina azy, dia midira.','ok');
+  location.href='/';
+}
+$('#f').onsubmit=e=>{e.preventDefault();go('/api/auth/login')};
+$('#su').onclick=()=>go('/api/auth/signup');
+</script>
+</body>
+</html>

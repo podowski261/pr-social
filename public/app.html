@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="mg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR.SOCIAL Desk</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#262b36;--tx:#e8eaf0;--mut:#8b93a7;--ac:#f97316;--ok:#22c55e;--bad:#ef4444;--warn:#eab308}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header b{font-size:16px}header b span{color:var(--ac)}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav button{background:none;border:0;color:var(--mut);padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit}
+nav button.on{background:var(--card);color:var(--tx)}
+#st{margin-left:auto;color:var(--mut);font-size:12px}
+main{max-width:1000px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+h2{margin:0 0 12px;font-size:15px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,input,textarea{background:#0f1115;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+textarea{width:100%;min-height:90px}
+button.b{background:var(--ac);color:#111;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer;font:inherit;font-weight:600}
+button.b.g{background:#232834;color:var(--tx)}button.b.ok{background:var(--ok)}button.b.bad{background:var(--bad);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--mut);font-weight:500}
+.mut{color:var(--mut)}.pill{padding:2px 8px;border-radius:99px;font-size:12px;background:#232834}
+.pill.ok{background:#14351f;color:#7ee2a1}.pill.bad{background:#3b1717;color:#f4a0a0}.pill.warn{background:#3a3210;color:#f0d36a}
+.task{border:1px dashed var(--ac);border-radius:12px;padding:16px}
+.task .url{font-size:16px;word-break:break-all;color:#7cc4ff}
+.big{font-size:26px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stats>div{background:#0f1115;border:1px solid var(--line);border-radius:10px;padding:12px}
+.msg{padding:10px 12px;border-radius:8px;margin:10px 0;background:#232834}
+.msg.err{background:#3b1717;color:#f4b0b0}.msg.ok{background:#14351f;color:#9be8b8}
+.hide{display:none}
+.bar{height:6px;border-radius:99px;background:#232834;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+</style>
+</head>
+<body>
+<header>
+  <b>PR<span>.</span>SOCIAL Desk</b>
+  <nav id="nav"></nav>
+  <div id="st">…</div>
+  <button class="b g" id="logout" style="padding:6px 10px">Hiala</button>
+</header>
+<main>
+<section id="p-work"></section>
+<section id="p-accounts" class="hide"></section>
+<section id="p-services" class="hide"></section>
+<section id="p-stats" class="hide"></section>
+<section id="p-settings" class="hide"></section>
+</main>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+function el(tag,attrs={},...kids){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}
+  for(const c of kids.flat()){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+async function api(path,body){
+  const opt=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-PRDesk':'1'},body:JSON.stringify(body)};
+  const r=await fetch(path,opt);if(r.status===401&&!path.startsWith('/api/auth')){location.href='/login';return{ok:false,error:'unauthorized'}}return r.json()}
+const ERR={
+ unauthorized:'Mila miditra indray.',signup_closed:'Tsy misokatra ny famoronana kaonty.',no_token:'Mbola tsy misy API key. Ampidiro ao amin\'ny Settings.',api_token_invalid:'API key diso na tsy mavitrika.',
+ empty:'Tsy misy order amin\'izao fotoana izao.',flood:'Haingana loatra: miandry kely.',account_limit:'Tonga ny fetra ho an\'ny kaonty (miandry).',
+ account_paused:'Miala sasatra ny kaonty (miandry).',account_not_linked:'Tsy mbola mifandray ny kaonty: ampio ao amin\'ny Accounts.',
+ account_not_confirmed:'Instagram: mila fanamarinana aloha ny kaonty (Accounts → Confirm).',account_check_pending:'Mbola miandry ny fanamarinana ny kaonty.',
+ account_check_failed:'Tsy nahavita ny fanamarinana ny kaonty.',service_id_invalid:'Service tsy mety: avereno ny lisitra.',
+ platform_not_allowed:'Tsy mahazo miasa amin\'io tambajotra io ny key-nao (Support).',service_not_for_software:'Io karazana io dia tsy omena software (atao ao amin\'ny site/app).',
+ order_not_taken:'Lany daty ny assignment (600s) — alaina indray.',completion_not_registered:'Vita na nofoanana ny order.',service_unavailable:'API tsy mandeha vetivety.',
+ no_active_task:'Tsy misy task mavitrika.',token_format:'Tokony manomboka amin\'ny prsa_ ny key.',missing_params:'Fenoy ny service sy ny kaonty.',network_error:'Tsy afaka mifandray amin\'ny API.'};
+const errText=r=>(ERR[r.error]||r.error||'Hadisoana')+(r.retry_after?` (${r.retry_after}s)`:'');
+const money=n=>Number(n||0).toFixed(4)+' $';
+
+const TABS=[['work','Asa'],['accounts','Kaonty'],['services','Services'],['stats','Tantara & vola'],['settings','Settings']];
+const nav=$('#nav');
+TABS.forEach(([id,label])=>nav.append(el('button',{'data-t':id,onclick:()=>show(id)},label)));
+function show(id){TABS.forEach(([t])=>{$('#p-'+t).classList.toggle('hide',t!==id)});
+  nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
+  ({work:renderWork,accounts:renderAccounts,services:renderServices,stats:renderStats,settings:renderSettings})[id]()}
+
+/* ---------- Statut ---------- */
+async function status(){const s=await api('/api/status');const h=await api('/api/health');if(s.error==='unauthorized'){location.href='/login';return s}
+  $('#st').textContent=(s.user||'')+' · '+(s.has_token?'Key: OK':'Tsy misy key')+' · API: '+(h.ok&&h.data.ok?'mandeha':'tsy mandeha');return s}
+
+/* ---------- Asa (task) ---------- */
+let W={timer:null,task:null,cool:0,auto:true,session:{n:0,r:0}};
+async function renderWork(){
+  const root=$('#p-work');root.replaceChildren();
+  const sv=await api('/api/services'),ac=await api('/api/accounts');
+  if(!sv.ok){root.append(el('div',{class:'msg err'},errText(sv)));return}
+  const accounts=ac.ok?ac.data.accounts.filter(a=>a.status==='active'):[];
+  const services=sv.data.services.filter(s=>s.available>0||true);
+  const sSel=el('select',{id:'w-svc'},services.map(s=>el('option',{value:s.service_id},`${s.name} · ${s.reward}$ · ${s.available} misokatra`)));
+  const aSel=el('select',{id:'w-acc'});
+  const fill=()=>{const pf=services.find(s=>s.service_id==sSel.value)?.platform;aSel.replaceChildren(
+    ...accounts.filter(a=>a.platform===pf).map(a=>el('option',{value:a.username},`${a.username} (${a.check_status})`)))};
+  sSel.onchange=fill;fill();
+  root.append(el('div',{class:'card'},el('h2',{},'Alao ny task'),
+    el('div',{class:'row'},sSel,aSel,
+      el('button',{class:'b',id:'w-go',onclick:()=>nextTask()},'Alao ny task'),
+      el('label',{class:'mut'},el('input',{type:'checkbox',id:'w-auto',checked:'',onchange:e=>W.auto=e.target.checked}),' Alao ho azy aorian\'ny "Vita"')),
+    el('div',{id:'w-msg'}),
+    el('div',{class:'mut',style:'margin-top:8px'},'Ianao no manao ny follow/like/commentaire eo amin\'ny Instagram/TikTok. Ny logiciely no maka ny task, manaraka ny fiatoana ary mandefa ny fanamarinana.')));
+  root.append(el('div',{class:'card',id:'w-card'}),
+    el('div',{class:'card'},el('h2',{},'Fivoriana ankehitriny'),el('div',{class:'stats'},
+      el('div',{},el('div',{class:'mut'},'Task vita'),el('div',{class:'big',id:'s-n'},W.session.n)),
+      el('div',{},el('div',{class:'mut'},'Vola azo (voaloa)'),el('div',{class:'big',id:'s-r'},money(W.session.r))))));
+  const st=await api('/api/status');if(Object.keys(st.active).length){const t=Object.values(st.active)[0];showTask(t);}
+}
+function msg(t,cls=''){const m=$('#w-msg');if(m)m.replaceChildren(t?el('div',{class:'msg '+cls},t):'')}
+async function nextTask(){
+  const service_id=+$('#w-svc').value,account=$('#w-acc').value;
+  if(!account){msg('Mbola tsy misy kaonty mifandray amin\'ity tambajotra ity. Ampio ao amin\'ny "Kaonty".','err');return}
+  msg('');$('#w-go').disabled=true;
+  const r=await api('/api/task/next',{service_id,account});
+  $('#w-go').disabled=false;
+  if(!r.ok){msg(errText(r),'err');if(r.retry_after&&['empty','flood','account_limit','account_paused'].includes(r.error))cooldown(r.retry_after);return}
+  showTask(r.task)}
+function cooldown(sec){clearInterval(W.timer);let n=sec;W.timer=setInterval(()=>{
+  const c=$('#w-card');if(!c){clearInterval(W.timer);return}
+  c.replaceChildren(el('div',{class:'mut'},`Miandry ${n}s alohan'ny manaraka…`),el('div',{class:'bar'},el('i',{style:`width:${100-100*n/sec}%`})));
+  if(--n<0){clearInterval(W.timer);c.replaceChildren();if(W.auto&&$('#w-auto')?.checked)nextTask()}},1000)}
+function showTask(t){
+  clearInterval(W.timer);W.task=t;const c=$('#w-card');if(!c)return;
+  const left=()=>Math.max(0,600-(Math.floor(Date.now()/1000)-t.taken_at));
+  const tl=el('span',{class:'pill warn'},left()+'s');
+  const link=el('a',{class:'url',href:t.url,target:'_blank',rel:'noopener noreferrer'},t.url);
+  const done=el('button',{class:'b ok',onclick:()=>finish('done')},'Vita (nataoko)');
+  const skip=el('button',{class:'b g',onclick:()=>finish('skip')},'Lavina');
+  const bad=el('button',{class:'b bad',onclick:()=>finish('broken')},'Rohy simba');
+  c.replaceChildren(el('div',{class:'task'},
+    el('div',{class:'row'},el('span',{class:'pill'},t.platform),el('b',{},t.action),el('span',{class:'mut'},`#${t.order_id} · ${t.account} · ${t.reward}$`),el('span',{class:'mut',style:'margin-left:auto'},'Fotoana sisa: '),tl),
+    el('div',{style:'margin:12px 0'},link),
+    el('div',{class:'row'},el('button',{class:'b',onclick:()=>window.open(t.url,'_blank','noopener')},'Sokafy ny rohy'),done,skip,bad)));
+  W.timer=setInterval(()=>{const l=left();tl.textContent=l+'s';if(l<=0){clearInterval(W.timer);tl.className='pill bad';tl.textContent='lany daty'}},1000)}
+async function finish(kind){
+  const t=W.task;if(!t)return;
+  const r=await api('/api/task/'+kind,{account:t.account,order_id:t.order_id});
+  if(!r.ok){msg(errText(r),'err');if(['order_not_taken','no_active_task','completion_not_registered'].includes(r.error)){W.task=null;$('#w-card').replaceChildren()}return}
+  clearInterval(W.timer);W.task=null;$('#w-card').replaceChildren();
+  if(kind==='done'){W.session.n++;if(r.status!=='on_check')W.session.r+=r.reward;
+    $('#s-n').textContent=W.session.n;$('#s-r').textContent=money(W.session.r);
+    msg(r.status==='on_check'?'Voaray: voaloa rehefa hitan\'ny check (Instagram).':`Voaloa +${r.reward}$`,'ok');cooldown(r.wait||15)}
+  else{msg(kind==='skip'?'Navela ny task.':'Nolazaina fa simba ny rohy.');if(W.auto&&$('#w-auto')?.checked)nextTask()}}
+
+/* ---------- Kaonty ---------- */
+async function renderAccounts(){
+  const root=$('#p-accounts');root.replaceChildren();
+  const plat=el('select',{},['tiktok','instagram','twitter','youtube','telegram','facebook'].map(p=>el('option',{value:p},p)));
+  const ta=el('textarea',{placeholder:'Username, @handle na rohy — iray isaky ny andalana'});
+  const out=el('div');
+  root.append(el('div',{class:'card'},el('h2',{},'Ampifandrayo ny kaontinao'),
+    el('div',{class:'row'},plat),ta,
+    el('div',{class:'row',style:'margin-top:8px'},el('button',{class:'b',onclick:async()=>{
+      const r=await api('/api/accounts/add',{platform:plat.value,usernames:ta.value.split('\n').map(s=>s.trim()).filter(Boolean)});
+      if(!r.ok){out.replaceChildren(el('div',{class:'msg err'},errText(r)));return}
+      const d=r.data;out.replaceChildren(el('div',{class:'msg ok'},`Nampiana: ${d.added} · Naverina: ${d.reactivated} · Efa anao: ${d.already_yours} · Aleh olon-kafa: ${(d.taken||[]).length} · Tsy mety: ${(d.invalid||[]).length} · Totaly: ${d.total_active}/${d.max_accounts}`));
+      if(d.confirm)out.append(el('div',{class:'msg'},'Instagram: mila fanamarinana aloha ny kaonty (like voalohany). Jereo ny bokotra "Fanamarinana" etsy ambany.'));
+      renderList()}},'Ampio')),out));
+  const list=el('div',{class:'card'});root.append(list);
+  const renderList=async()=>{
+    const r=await api('/api/accounts');list.replaceChildren(el('h2',{},'Kaontinao'));
+    if(!r.ok){list.append(el('div',{class:'msg err'},errText(r)));return}
+    const t=el('table',{},el('thead',{},el('tr',{},['Tambajotra','Kaonty','Toe-javatra','Fanamarinana','Task','Fanaovana'].map(h=>el('th',{},h)))));
+    const tb=el('tbody');
+    r.data.accounts.forEach(a=>tb.append(el('tr',{},el('td',{},a.platform),el('td',{},a.username),
+      el('td',{},el('span',{class:'pill '+(a.status==='active'?'ok':'bad')},a.status)),
+      el('td',{},el('span',{class:'pill '+(a.check_status==='passed'||a.check_status==='skipped'?'ok':a.check_status==='failed'?'bad':'warn')},a.check_status),a.check_reason?' '+a.check_reason:''),
+      el('td',{},a.tasks_completed),
+      el('td',{},el('button',{class:'b g',onclick:async()=>{if(!confirm('Esorina ny '+a.username+'?'))return;
+        const u=await api('/api/accounts/unlink',{platform:a.platform,usernames:[a.username]});if(!u.ok)alert(errText(u));renderList()}},'Esory')))));
+    t.append(tb);list.append(t);
+    if(!r.data.accounts.length)list.append(el('div',{class:'mut'},'Mbola tsy misy kaonty.'));
+    list.append(el('div',{class:'row',style:'margin-top:12px'},
+      el('button',{class:'b g',onclick:async()=>{const c=await api('/api/confirm');const d=$('#acc-extra');d.replaceChildren(el('pre',{style:'white-space:pre-wrap'},c.ok?JSON.stringify(c.data,null,2):errText(c)))}},'Fanamarinana Instagram'),
+      el('button',{class:'b g',onclick:async()=>{const c=await api('/api/limits');const d=$('#acc-extra');d.replaceChildren(el('pre',{style:'white-space:pre-wrap'},c.ok?JSON.stringify(c.data,null,2):errText(c)))}},'Fetra Instagram')),
+      el('div',{id:'acc-extra',class:'mut'}))};
+  renderList()}
+
+/* ---------- Services ---------- */
+async function renderServices(){
+  const root=$('#p-services');root.replaceChildren();const r=await api('/api/services');
+  if(!r.ok){root.append(el('div',{class:'msg err'},errText(r)));return}
+  const t=el('table',{},el('thead',{},el('tr',{},['ID','Tambajotra','Action','Valisoa','Misokatra','Fiatoana','Anarana'].map(h=>el('th',{},h)))),
+    el('tbody',{},r.data.services.sort((a,b)=>a.platform.localeCompare(b.platform)||a.action.localeCompare(b.action)).map(s=>el('tr',{},
+      el('td',{},s.service_id),el('td',{},s.platform),el('td',{},s.action),el('td',{},s.reward+' $'),el('td',{},s.available),el('td',{},s.delay+'s'),el('td',{},s.name)))));
+  root.append(el('div',{class:'card'},el('h2',{},'Services misokatra'),t,
+    el('div',{class:'mut',style:'margin-top:8px'},'Ny commentaire Instagram dia tsy omena software: atao ao amin\'ny site/app PR.SOCIAL.')))}
+
+/* ---------- Statistika ---------- */
+async function renderStats(){
+  const root=$('#p-stats');root.replaceChildren();
+  const s=await api('/api/stats'),h=await api('/api/history');
+  root.append(el('div',{class:'card'},el('h2',{},'Fintinina'),el('div',{class:'stats'},
+    el('div',{},el('div',{class:'mut'},'Task vita'),el('div',{class:'big'},s.total_n)),
+    el('div',{},el('div',{class:'mut'},'Vola voarakitra'),el('div',{class:'big'},money(s.total_reward)))),
+    el('div',{class:'mut',style:'margin-top:8px'},'Ny action Instagram "on_check" dia voaloa rehefa hitan\'ny check: jereo ny Wallet ho an\'ny totalin\'ny marina.')));
+  const max=Math.max(0.0001,...s.days.map(d=>d.reward));
+  root.append(el('div',{class:'card'},el('h2',{},'Isan\'andro (UTC, 30 andro farany)'),
+    el('table',{},el('tbody',{},s.days.slice().reverse().map(d=>el('tr',{},el('td',{},d.day),el('td',{},d.n+' task'),el('td',{},money(d.reward)),
+      el('td',{style:'width:40%'},el('div',{class:'bar'},el('i',{style:`width:${100*d.reward/max}%`}))))))),
+    el('h2',{style:'margin-top:16px'},'Araka ny karazana'),
+    el('table',{},el('tbody',{},s.services.map(d=>el('tr',{},el('td',{},d.service),el('td',{},d.n+' task'),el('td',{},money(d.reward))))))));
+  const t=el('table',{},el('thead',{},el('tr',{},['Ora (UTC)','Tambajotra','Action','Kaonty','Order','Toe-javatra','Valisoa'].map(x=>el('th',{},x)))),
+    el('tbody',{},h.rows.slice(0,100).map(r=>el('tr',{},el('td',{},r.time_utc),el('td',{},r.platform),el('td',{},r.action),el('td',{},r.account),el('td',{},r.order_id),
+      el('td',{},el('span',{class:'pill '+(['paid','on_check'].includes(r.status)?'ok':r.status.startsWith('error')||r.status==='broken_link'?'bad':'warn')},r.status)),el('td',{},r.reward)))));
+  root.append(el('div',{class:'card'},el('div',{class:'row'},el('h2',{style:'margin:0'},'Tantara farany'),
+    el('a',{class:'mut',href:'/api/history.csv',style:'margin-left:auto'},'Alaina ny CSV (ho an\'ny Google Sheets)')),t))}
+
+/* ---------- Settings ---------- */
+async function renderSettings(){
+  const root=$('#p-settings');root.replaceChildren();const s=await api('/api/status');
+  const inp=el('input',{type:'password',placeholder:'prsa_...',style:'width:340px',autocomplete:'off'});const out=el('div');
+  root.append(el('div',{class:'card'},el('h2',{},'API key'),
+    el('div',{class:'mut',style:'margin-bottom:8px'},s.has_token?'Misy key voatahiry (tsy aseho intsony).':'Mbola tsy misy key.'),
+    el('div',{class:'row'},inp,
+      el('button',{class:'b',onclick:async()=>{const r=await api('/api/token',{token:inp.value});inp.value='';
+        out.replaceChildren(el('div',{class:'msg '+(r.ok?'ok':'err')},r.ok?'Voatahiry.':errText(r)));status();renderSettings()}},'Tahiry'),
+      el('button',{class:'b g',onclick:async()=>{await api('/api/token',{token:''});status();renderSettings()}},'Fafao')),out,
+    el('div',{class:'mut',style:'margin-top:10px'},'Voatahiry voarindra (AES-256-GCM) ao amin\'ny Supabase ary ny server ihany no mamaky azy; tsy mivoaka afa-tsy mankany amin\'ny api.pr.social. Aza zarao amin\'olon-kafa ny key.')),
+    el('div',{class:'card'},el('h2',{},'Ny tsy ataon\'ity logiciely ity'),
+      el('div',{class:'mut'},'Tsy manao follow, like na commentaire amin\'ny Instagram/TikTok ho azy. Ianao no manao azy ireo amin\'ny kaontinao, ary ny logiciely no mitantana ny task, ny fetra, ny fanamarinana ary ny tantara.')))}
+
+$('#logout').onclick=async()=>{await api('/api/auth/logout',{});location.href='/login'};
+show('work');status();
+</script>
+</body>
+</html>
