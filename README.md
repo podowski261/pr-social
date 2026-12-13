@@ -51,3 +51,21 @@ npm run typecheck && npm test
 - Fiarovana CSRF (header `X-PRDesk` + Origin) amin'ny POST rehetra.
 - Ny CSV dia miaro amin'ny formula injection.
 - Ny fitsipiky ny Instagram/TikTok sy ny PR.SOCIAL dia tokony harahina: ny commentaire Instagram dia tsy omena software.
+
+## Application desktop (browser anatiny)
+Tsy azo atao ao anaty pejy tranonkala ny manokatra Instagram/TikTok (mandrara ny iframe izy ireo: `X-Frame-Options`/CSP).
+Noho izany dia misy **application desktop (Electron)** ao amin'ny `desktop/`: ny rohy amin'ny task dia misokatra ao anatin'ny **browser anatiny**
+(ao anaty fikandrana mitovy amin'ny dock eo afovoan'ny interface), ary ny action rehetra (follow/like/commentaire) dia atao ao, tsy mivoaka.
+
+- Ianao no manao ny action: tsy misy script na automatisation voapetraka ao anaty browser.
+- **Cookies/session misaraka isaky ny kaonty** (`persist:pr-<kaonty>`): midira indray mandeha isaky ny kaonty dia mijanona.
+- Fiarovana: tsy misy fidirana Node ao anaty pejy, sandbox, lavina ny alalana (camera/micro/toerana), http(s) ihany no ekena, ny fikandrana lehibe dia voafetra amin'ny URL an'ny app.
+
+```bash
+cd desktop
+npm install
+cp config.example.json config.json   # soraty ao ny URL Vercel-nao
+npm start                            # na: PR_DESK_URL=https://xxx.vercel.app npm start
+```
+Raha mbola tsy deploy-na: `PR_DESK_URL=http://localhost:3000 npm start` (miaraka amin'ny `npm run dev`).
+Ao amin'ny tranonkala tsotra, ny "Sokafy ny rohy" dia mampiasa fonosana (popup) kely.

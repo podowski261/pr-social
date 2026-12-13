@@ -197,13 +197,14 @@ const NOT_COUNTED = (s: string) => ["released", "ignored", "broken_link"].includ
 async function stats(supabase: Awaited<ReturnType<typeof serverClient>>, uid: string) {
   const { data } = await supabase.from("task_history").select("created_at,platform,action,status,reward")
     .eq("user_id", uid).order("created_at", { ascending: false }).limit(20000);
-  const days: Record<string, { n: number; reward: number }> = {};
+  const days: Record<string, { n: number; reward: number; failed: number }> = {};
   const svcs: Record<string, { n: number; reward: number }> = {};
-  let total_n = 0, total_reward = 0;
+  let total_n = 0, total_reward = 0, failed_total = 0;
   for (const r of data || []) {
+    const d = (days[new Date(r.created_at).toISOString().slice(0, 10)] ||= { n: 0, reward: 0, failed: 0 });
+    if (r.status.startsWith("error") || r.status === "broken_link") { d.failed++; failed_total++; continue; }
     if (NOT_COUNTED(r.status)) continue;
     const rw = Number(r.reward || 0);
-    const d = (days[new Date(r.created_at).toISOString().slice(0, 10)] ||= { n: 0, reward: 0 });
     d.n++; d.reward += rw;
     const s = (svcs[`${r.platform}/${r.action}`] ||= { n: 0, reward: 0 });
     s.n++; s.reward += rw;
@@ -212,6 +213,6 @@ async function stats(supabase: Awaited<ReturnType<typeof serverClient>>, uid: st
   return {
     days: Object.entries(days).sort().slice(-30).map(([day, v]) => ({ day, ...v })),
     services: Object.entries(svcs).sort().map(([service, v]) => ({ service, ...v })),
-    total_n, total_reward: Math.round(total_reward * 1e4) / 1e4,
+    total_n, failed_total, total_reward: Math.round(total_reward * 1e4) / 1e4,
   };
 }
