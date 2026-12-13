@@ -376,7 +376,22 @@ async function diagKey(out){
   if(h.error==='platform_not_allowed'){const p=h.extra&&h.extra.platforms;S.allowed=Array.isArray(p)?p:null;
     return out.replaceChildren(el('div',{class:'msg err'},errText(h),supportLinkEl()))}
   out.replaceChildren(el('div',{class:'msg err'},errText(h)))}
+async function runDiag(out){
+  out.replaceChildren(el('div',{class:'msg'},'Diagnostic en cours…'));
+  const L=[];const add=t=>L.push(t);
+  const [sv,ac,lm,cf]=await Promise.all([api('/api/services'),api('/api/accounts'),api('/api/limits'),api('/api/confirm')]);
+  add('Date : '+new Date().toISOString());
+  add('Services : '+(sv.ok?'OK':'ERREUR '+sv.error));
+  if(sv.ok)(sv.data.services||[]).forEach(x=>add('  #'+x.service_id+' '+x.platform+'/'+x.action+' : '+x.available+' commande(s) ouverte(s), pause '+x.delay+' s'));
+  add('Comptes : '+(ac.ok?'OK':'ERREUR '+ac.error));
+  if(ac.ok)(ac.data.accounts||[]).forEach(a=>add('  '+a.platform+' '+a.username+' : statut '+a.status+', vérification '+a.check_status+(a.check_reason?' ('+a.check_reason+')':'')+', tâches '+a.tasks_completed));
+  add('Limites : '+(lm.ok?JSON.stringify(lm.data):'ERREUR '+lm.error+(lm.extra&&lm.extra.platforms?' réseaux autorisés='+lm.extra.platforms.join(','):'')));
+  add('Confirmation Instagram : '+(cf.ok?JSON.stringify(cf.data):'ERREUR '+cf.error));
+  const txt=L.join('\n');
+  out.replaceChildren(el('pre',{style:'background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:10px;max-height:340px;overflow:auto'},txt),
+    el('button',{class:'btn',style:'margin-top:8px',onclick:async e=>{try{await navigator.clipboard.writeText(txt);e.target.textContent='Copié'}catch(_){e.target.textContent='Copie impossible : sélectionnez le texte'}}},'Copier le rapport'))}
 function viewSettings(m){
+  const diagOut=el('div');
   const inp=el('input',{type:'password',placeholder:'prsa_...',style:'width:340px;max-width:100%',autocomplete:'off'});const out=el('div');
   m.append(el('div',{class:'card'},el('h2',{},'Clé API PR.SOCIAL'),
     el('div',{class:'mut',style:'margin-bottom:10px'},S.status.token_unreadable?'La clé enregistrée est illisible (clé de chiffrement modifiée) : saisissez-la à nouveau.':S.status.has_token?'Une clé est enregistrée (elle n\'est plus affichée).':'Aucune clé pour l\'instant.'),
@@ -386,6 +401,9 @@ function viewSettings(m){
       el('button',{class:'btn',onclick:async()=>{await api('/api/token',{token:''});await loadBase()}},'Supprimer'),
       el('button',{class:'btn',onclick:()=>diagKey(out)},'Tester la clé')),out,
     el('div',{class:'mut',style:'margin-top:10px'},'Stockée chiffrée (AES-256-GCM) dans Supabase, lisible uniquement par le serveur ; elle n\'est envoyée qu\'à api.pr.social. Ne la partagez avec personne.')),
+    el('div',{class:'card'},el('h2',{},'Diagnostic'),
+      el('div',{class:'mut',style:'margin-bottom:10px'},'Vérifie la clé, les comptes, les limites et les commandes ouvertes, puis produit un rapport à copier pour le support. Il ne contient jamais votre clé.'),
+      el('div',{class:'row'},el('button',{class:'btn pri',onclick:()=>runDiag(diagOut)},'Lancer le diagnostic')),diagOut),
     el('div',{class:'card'},el('h2',{},'Navigateur intégré (application de bureau)'),
       el('div',{class:'mut'},DESK?'Actif : les liens s\'ouvrent dans cette application. Les cookies/sessions sont séparés pour chaque compte (connexion une seule fois par compte).':'Seule l\'application de bureau (dossier "desktop" du dépôt) permet d\'ouvrir le navigateur dans l\'app, car Instagram et TikTok interdisent l\'affichage en iframe. Sur le site web, le lien s\'ouvre dans une petite fenêtre (popup).')),
     el('div',{class:'card'},el('h2',{},'Ce que ce logiciel ne fait pas'),
@@ -466,7 +484,7 @@ async function nextTask(){
   const b=$('#w-go');if(b)b.disabled=true;
   const r=await api('/api/task/next',{service_id,account});
   if(b)b.disabled=false;
-  if(!r.ok){setMsg(errText(r),'err');if(r.retry_after&&['empty','flood','account_limit','account_paused'].includes(r.error))cooldown(Math.min(r.retry_after,900));return}
+  if(!r.ok){setMsg(errText(r)+(r.error==='empty'?' Si cela dure, lancez le diagnostic dans Paramètres.':''),'err');if(r.retry_after&&['empty','flood','account_limit','account_paused'].includes(r.error))cooldown(Math.min(r.retry_after,900));return}
   S.task=r.task;renderRight();renderSide();if(DESK)openLink(S.task)}
 async function finish(kind){
   const t=S.task;if(!t)return;
