@@ -171,6 +171,7 @@ async function loadBase(){
   const [st,h,sv,ac,stats,hist]=await Promise.all([api('/api/status'),api('/api/health'),api('/api/services'),api('/api/accounts'),api('/api/stats'),api('/api/history?n=200')]);
   S.status=st||{};S.health=!!(h&&h.ok&&h.data&&h.data.ok);
   S.services=sv.ok?sv.data.services:[];S.accounts=ac.ok?ac.data.accounts:[];S.stats=stats;S.hist=hist.rows||[];
+  if(sv.ok){const cf=await api('/api/confirm');setExtra(cf.ok&&cf.data&&Array.isArray(cf.data.accounts)?cf.data.accounts:[])}
   if(S.status.active){const t=Object.values(S.status.active)[0];if(t&&!S.task)S.task=t}
   if(!S.sel.service&&S.services.length)S.sel.service=S.services[0].service_id;
   fixSel();
@@ -178,7 +179,9 @@ async function loadBase(){
   $('#av').textContent=((st&&st.user)||'?').slice(0,2).toUpperCase();
   renderAll();if(DESK&&S.task&&!S.dock.open)openLink(S.task)}
 async function refreshData(){const [stats,hist]=await Promise.all([api('/api/stats'),api('/api/history?n=200')]);S.stats=stats;S.hist=hist.rows||[];renderMain();renderSide();renderRight()}
-function accountsFor(pid){return S.accounts.filter(a=>a.status==='active'&&a.platform===pid)}
+function accountsFor(pid){const have=new Set(S.accounts.map(a=>a.username));
+  return S.accounts.filter(a=>a.status==='active'&&a.platform===pid).concat((S.extraAcc||[]).filter(a=>a.platform===pid&&!have.has(a.username)))}
+function setExtra(list){S.extraAcc=(list||[]).filter(a=>a.state!=='confirmed').map(a=>({username:a.username,platform:'instagram',status:'active',check_status:'à confirmer',tasks_completed:0}));fixSel()}
 function fixSel(){const s=S.services.find(x=>x.service_id==S.sel.service);const list=s?accountsFor(s.platform):[];
   if(!list.find(a=>a.username===S.sel.account))S.sel.account=list[0]?list[0].username:null}
 
@@ -278,16 +281,49 @@ function viewServices(m){
       el('td',{class:'mono'},money(s.reward)),el('td',{class:'mono'},s.available),el('td',{class:'mono'},s.delay+'s'))))):el('div',{class:'empty'},'Aucun service.')),
     el('div',{class:'mut',style:'margin:4px 2px'},'Les commentaires Instagram ne sont pas proposés aux logiciels : à faire sur le site/l\'app PR.SOCIAL.'))}
 
+const NAMES=a=>(a||[]).map(x=>typeof x==='string'?x:(x&&x.username)||JSON.stringify(x)).join(', ');
+function addMessages(platform,d){
+  const ok=(d.added||0)+(d.reactivated||0)+(d.already_yours||0);const m=[];
+  m.push({c:ok?'ok':'err',t:ok?`${ok} compte(s) lié(s) : ajoutés ${d.added||0}, réactivés ${d.reactivated||0}, déjà à vous ${d.already_yours||0}. Total : ${d.total_active}/${d.max_accounts}.`:'Aucun compte n\'a été lié. Voir la raison ci-dessous.'});
+  if((d.on_site||[]).length)m.push({c:'err',t:`Déjà lié à un profil sur le site PR.SOCIAL : ${NAMES(d.on_site)}. Un compte lié à un profil du site ne peut pas être lié à une clé API : détachez-le d\'abord de votre profil sur le site, ou utilisez un autre compte.`});
+  if((d.taken||[]).length)m.push({c:'err',t:`Déjà utilisé avec la clé d\'un autre opérateur : ${NAMES(d.taken)}. Il doit d\'abord le délier.`});
+  if((d.invalid||[]).length)m.push({c:'err',t:`Nom invalide : ${NAMES(d.invalid)}. (Instagram : lettres minuscules, chiffres, point et tiret bas, 30 caractères max.)`});
+  if((d.limit_reached||[]).length)m.push({c:'err',t:`Limite de comptes atteinte (${d.max_accounts} max) : ${NAMES(d.limit_reached)}. Demandez une limite plus haute au support.`});
+  if(d.check_queued)m.push({c:'',t:`${d.check_queued} compte(s) en cours de vérification de qualité (profil public, avatar, publications…). Ils ne reçoivent des tâches qu\'une fois la vérification réussie.`});
+  if(platform==='instagram'&&ok)m.push({c:'',t:'Instagram : un nouveau compte doit d\'abord être confirmé (voir « Confirmation Instagram » ci-dessous). Le compte peut ne pas apparaître dans la liste tant qu\'il n\'est pas confirmé. Il doit aussi être public.'});
+  return m}
+function renderAdd(out){out.replaceChildren(...(S.addMsgs||[]).map(x=>el('div',{class:'msg '+x.c},x.t,x.link?supportLinkEl():null)))}
+const CST={none:'Non confirmé',waiting:'Post à liker',checking:'Vérification en cours',failed:'Like non vu',confirmed:'Confirmé'};
+function fmtUntil(u){if(typeof u==='number'){const ms=u>1e12?u:u*1000;return new Date(ms).toLocaleString('fr-FR')}return String(u||'')}
+async function loadConfirm(box,post){
+  box.replaceChildren(el('div',{class:'mut'},'Chargement…'));
+  const c=await api('/api/confirm'+(post?'?post=1':''));
+  if(!c.ok)return box.replaceChildren(el('div',{class:'msg err'},errText(c),c.error==='platform_not_allowed'?supportLinkEl():null));
+  const d=c.data||{};
+  if(d.required===false)return box.replaceChildren(el('div',{class:'msg ok'},'Aucune confirmation Instagram nécessaire pour le moment.'));
+  const acc=d.accounts||[];setExtra(acc);renderRight();
+  if(!acc.length)return box.replaceChildren(el('div',{class:'msg ok'},'Aucun compte Instagram en attente de confirmation.'+((d.not_linked||[]).length?' Non liés à votre clé : '+NAMES(d.not_linked)+'.':'')));
+  const act=a=>a.state==='waiting'?el('span',{},'Likez ce post avant '+fmtUntil(a.until)+' : ',el('a',{href:a.post_url,target:'_blank',rel:'noopener noreferrer',style:'text-decoration:underline'},'ouvrir le post'))
+    :a.state==='checking'?'Patientez '+(a.retry_after||60)+' s, la vérification est en cours.'
+    :a.state==='failed'?'Réessayez après '+(a.retry_after||60)+' s avec une nouvelle tâche « like ».'
+    :a.state==='confirmed'?'—':'Prenez une tâche « like » (service Instagram Likes) avec ce compte : ce premier like sert d\'examen.';
+  box.replaceChildren(el('table',{},el('thead',{},el('tr',{},['COMPTE','ÉTAT','À FAIRE'].map(h=>el('th',{},h)))),
+    el('tbody',{},acc.map(a=>el('tr',{},el('td',{style:'font-weight:600'},a.username),el('td',{},el('span',{class:'st '+(a.state==='confirmed'?'ok':a.state==='failed'?'bad':'warn')},CST[a.state]||a.state)),el('td',{},act(a)))))))}
 function viewAccounts(m){
-  const plat=el('select',{},['tiktok','instagram','twitter','youtube','telegram','facebook'].map(p=>el('option',{value:p},p+(Array.isArray(S.allowed)&&!S.allowed.includes(p)?' (non autorisé)':''))));
+  const plat=el('select',{},['instagram','tiktok','twitter','youtube','telegram','facebook'].map(p=>el('option',{value:p},p+(Array.isArray(S.allowed)&&!S.allowed.includes(p)?' (non autorisé)':''))));
   const ta=el('textarea',{placeholder:'Nom d\'utilisateur, @pseudo ou lien : un par ligne',style:'width:100%;min-height:86px;margin:10px 0'});
-  const out=el('div'),extra=el('div');
+  const out=el('div'),cbox=el('div',{style:'padding:0 0 4px'}),extra=el('div');
+  renderAdd(out);
   m.append(el('div',{class:'card'},el('h2',{},'Lier vos comptes'),el('div',{class:'row'},plat),ta,
     el('button',{class:'btn pri',onclick:async()=>{
-      const r=await api('/api/accounts/add',{platform:plat.value,usernames:ta.value.split('\n').map(s=>s.trim()).filter(Boolean)});
-      if(!r.ok){out.replaceChildren(el('div',{class:'msg err'},errText(r),r.error==='platform_not_allowed'?supportLinkEl():null));if(r.error==='platform_not_allowed'&&Array.isArray(r.extra&&r.extra.platforms)){S.allowed=r.extra.platforms;[...plat.options].forEach(o=>{o.textContent=o.value+(S.allowed.includes(o.value)?'':' (non autorisé)')})}return}
-      const d=r.data;out.replaceChildren(el('div',{class:'msg ok'},`Ajoutés : ${d.added} · Réactivés : ${d.reactivated} · Déjà à vous : ${d.already_yours} · Pris par d\'autres : ${(d.taken||[]).length} · Invalides : ${(d.invalid||[]).length} · Total : ${d.total_active}/${d.max_accounts}`));
-      if(d.confirm)out.append(el('div',{class:'msg'},'Instagram : le compte doit d\'abord être confirmé (premier like).'));
+      const names=ta.value.split('\n').map(x=>x.trim()).filter(Boolean);
+      if(!names.length){S.addMsgs=[{c:'err',t:'Saisissez au moins un nom de compte.'}];renderAdd(out);return}
+      S.addMsgs=[{c:'',t:'Liaison en cours…'}];renderAdd(out);
+      const r=await api('/api/accounts/add',{platform:plat.value,usernames:names});
+      if(!r.ok){S.addMsgs=[{c:'err',t:errText(r),link:r.error==='platform_not_allowed'}];
+        if(r.error==='platform_not_allowed'&&Array.isArray(r.extra&&r.extra.platforms)){S.allowed=r.extra.platforms;[...plat.options].forEach(o=>{o.textContent=o.value+(S.allowed.includes(o.value)?'':' (non autorisé)')})}
+        renderAdd(out);return}
+      S.addMsgs=addMessages(plat.value,r.data);
       await reloadAccounts()}},'Ajouter'),out));
   const rows=S.accounts.filter(a=>!S.q||(a.username+a.platform).toLowerCase().includes(S.q.toLowerCase()));
   const t=el('table',{},el('thead',{},el('tr',{},['COMPTE','RÉSEAU','STATUT','VÉRIFICATION','TÂCHES',''].map(h=>el('th',{},h)))),
@@ -296,10 +332,14 @@ function viewAccounts(m){
       el('td',{},el('span',{class:'st '+(['passed','skipped'].includes(a.check_status)?'ok':a.check_status==='failed'?'bad':'warn')},a.check_status),a.check_reason?el('span',{class:'mut'},' '+a.check_reason):null),
       el('td',{class:'mono'},a.tasks_completed),
       el('td',{},el('button',{class:'btn sm',onclick:async()=>{if(!confirm('Retirer '+a.username+' ?'))return;const u=await api('/api/accounts/unlink',{platform:a.platform,usernames:[a.username]});if(!u.ok)alert(errText(u));await reloadAccounts()}},'Retirer'))))));
-  m.append(el('div',{class:'card',style:'padding:0;overflow:hidden'},rows.length?t:el('div',{class:'empty'},'Aucun compte pour l\'instant.')),
+  m.append(el('div',{class:'card',style:'padding:0;overflow:hidden'},rows.length?t:el('div',{class:'empty'},'Aucun compte dans la liste pour l\'instant. (Les comptes Instagram non confirmés apparaissent ci-dessous.)')),
+    el('div',{class:'card'},el('div',{class:'row',style:'margin-bottom:10px'},el('h2',{style:'margin:0'},'Confirmation Instagram'),
+      el('button',{class:'btn sm',style:'margin-left:auto',onclick:()=>loadConfirm(cbox,false)},'Actualiser'),
+      el('button',{class:'btn sm',onclick:()=>loadConfirm(cbox,true)},'Obtenir un post à liker')),cbox),
     el('div',{class:'row',style:'margin-bottom:10px'},
-      el('button',{class:'btn',onclick:async()=>{const c=await api('/api/confirm');extra.replaceChildren(el('pre',{},c.ok?JSON.stringify(c.data,null,2):errText(c)))}},'Confirmation Instagram'),
-      el('button',{class:'btn',onclick:async()=>{const c=await api('/api/limits');extra.replaceChildren(el('pre',{},c.ok?JSON.stringify(c.data,null,2):errText(c)))}},'Limites Instagram')),extra)}
+      el('button',{class:'btn',onclick:async()=>{const c=await api('/api/limits');extra.replaceChildren(el('pre',{},c.ok?JSON.stringify(c.data,null,2):errText(c)))}},'Limites Instagram')),extra);
+  if(S.accounts.some(a=>a.platform==='instagram')||(S.addMsgs||[]).some(x=>/Instagram/.test(x.t)))loadConfirm(cbox,false);
+  else cbox.replaceChildren(el('div',{class:'mut'},'Cliquez sur « Actualiser » pour voir les comptes Instagram en attente de confirmation.'))}
 async function reloadAccounts(){const ac=await api('/api/accounts');S.accounts=ac.ok?ac.data.accounts:[];fixSel();renderAll()}
 
 async function diagKey(out){
