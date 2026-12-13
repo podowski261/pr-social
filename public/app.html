@@ -477,6 +477,11 @@ function updCool(){const c=$('#cool');if(!c)return;if(!S.cool){c.replaceChildren
   const n=Math.max(0,Math.ceil((S.coolEnd-Date.now())/1000));
   c.replaceChildren(el('div',{class:'mut',style:'font-size:12px'},`Prochaine tâche dans ${n} s…`),el('div',{class:'bar',style:'margin-top:6px'},el('i',{style:`width:${100-100*(n/(S.coolTotal||1))}%`})))}
 
+const BASE_TITLE=document.title;
+function alertTask(){
+  try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.18);setTimeout(()=>c.close(),400)}catch(_){}
+  if(document.hidden){document.title='● Tâche prête · '+BASE_TITLE}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)document.title=BASE_TITLE});
 async function nextTask(){
   const service_id=+S.sel.service,account=S.sel.account;
   if(!account){setMsg('Aucun compte lié pour ce réseau. Ajoutez-en dans « Comptes ».','err');return}
@@ -485,7 +490,7 @@ async function nextTask(){
   const r=await api('/api/task/next',{service_id,account});
   if(b)b.disabled=false;
   if(!r.ok){setMsg(errText(r)+(r.error==='empty'?' Si cela dure, lancez le diagnostic dans Paramètres.':''),'err');if(r.retry_after&&['empty','flood','account_limit','account_paused'].includes(r.error))cooldown(Math.min(r.retry_after,900));return}
-  S.task=r.task;renderRight();renderSide();if(DESK)openLink(S.task)}
+  S.task=r.task;renderRight();renderSide();alertTask();if(DESK)openLink(S.task)}
 async function finish(kind){
   const t=S.task;if(!t)return;
   const r=await api('/api/task/'+kind,{account:t.account,order_id:t.order_id});
