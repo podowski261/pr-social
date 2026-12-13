@@ -7,14 +7,22 @@
 <style>
 :root{--bg:#0a0b0d;--side:#0f1013;--card:#131418;--card2:#0e0f12;--line:#202228;--line2:#2a2d35;--tx:#e8e9ec;--mut:#7b7f8a;--ac:#d3f26a;--ac-tx:#12150a;--ok:#86d98f;--bad:#f06b6b;--warn:#e6cf6a;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box}html,body{height:100%}
+::selection{background:#3a4a12;color:#fff}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#262a32;border-radius:8px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background:#343944;background-clip:padding-box;border:2px solid transparent}
+:focus-visible{outline:2px solid rgba(211,242,106,.55);outline-offset:2px}
+button,input,select,textarea,.nav,.chip{transition:background .15s,border-color .15s,color .15s,filter .15s,box-shadow .15s}
+input::placeholder,textarea::placeholder{color:#5d616c}
+input:hover,select:hover,textarea:hover{border-color:#3a3e48}
 body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 Inter,system-ui,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;cursor:pointer}input,select,textarea{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;outline:none}
+select{appearance:none;-webkit-appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237b7f8a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.card table{border:0;border-radius:0;background:none}.st{white-space:nowrap}
 input:focus,select:focus,textarea:focus{border-color:#4a4f5c}
 a{color:inherit}
 .mono{font-family:var(--mono)}.mut{color:var(--mut)}
 
 /* top bar */
-.top{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.top{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);background:rgba(10,11,13,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
 .logo{display:flex;align-items:center;gap:10px;font-weight:600}
 .logo i{width:24px;height:24px;border-radius:6px;background:var(--ac);color:var(--ac-tx);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px}
 .env{font-size:11px;color:var(--mut);border:1px solid var(--line2);padding:2px 8px;border-radius:6px;display:flex;align-items:center;gap:6px}
@@ -32,7 +40,7 @@ a{color:inherit}
 .sec{font-size:10.5px;letter-spacing:.09em;color:var(--mut);padding:14px 10px 6px;display:flex;align-items:center;justify-content:space-between}
 .sec:first-child{padding-top:2px}
 .nav{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#aeb2bd;padding:8px 10px;border-radius:8px;text-align:left}
-.nav:hover{background:#17181d;color:var(--tx)}.nav.on{background:#1a1c22;color:var(--tx)}.nav.on svg{color:var(--ac)}
+.nav:hover{background:#17181d;color:var(--tx)}.nav.on{background:#1a1c22;color:var(--tx);box-shadow:inset 2px 0 0 var(--ac)}.nav.on svg{color:var(--ac)}
 .nav .bd{margin-left:auto;font-size:11px;background:#252a14;color:var(--ac);border-radius:6px;padding:0 6px}
 .tg{background:none;border:0;color:var(--mut);padding:2px;border-radius:6px}.tg:hover{color:var(--tx)}
 .shell.sc .nav span,.shell.sc .sec span,.shell.sc .hl,.shell.sc .nav .bd{display:none}.shell.sc .nav{justify-content:center}
@@ -44,9 +52,9 @@ svg.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;str
 /* main */
 .main{padding:0;background:none;border:0;overflow:auto}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 14px 10px}
+.kpi{background:linear-gradient(180deg,#15161b,#121317);border:1px solid var(--line);border-radius:12px;padding:14px 14px 10px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 6px 18px -12px #000}
 .kpi .l{font-size:10.5px;letter-spacing:.08em;color:var(--mut)}
-.kpi .v{font-size:30px;font-weight:600;margin:4px 0 0;letter-spacing:-.02em}
+.kpi .v{font-size:28px;font-weight:600;margin:6px 0 0;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .kpi svg.sp{display:block;width:100%;height:42px;margin:4px 0 2px}
 .kpi .d{font-size:11.5px}.up{color:var(--ok)}.dn{color:var(--bad)}.nu{color:var(--mut)}
 .chips{display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
@@ -54,21 +62,24 @@ svg.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;str
 .chip.on{background:#1b1d23;border-color:var(--line2);color:var(--tx)}
 .chips input{margin-left:auto;width:230px;background:var(--card)}
 table{width:100%;border-collapse:collapse}
-th{font-size:10.5px;letter-spacing:.08em;color:var(--mut);font-weight:500;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:10.5px;letter-spacing:.08em;color:var(--mut);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1;white-space:nowrap}
+td{font-variant-numeric:tabular-nums}
 td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
-tr:hover td{background:#101115}
+tr:hover td{background:#16181d}
+tbody tr:last-child td{border-bottom:0}
+table{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;border-collapse:separate;border-spacing:0}
 td .sub{color:var(--mut);font-size:11.5px;font-family:var(--mono)}
 .st{display:inline-flex;align-items:center;gap:7px}.st:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mut)}
 .st.ok{color:var(--ok)}.st.ok:before{background:var(--ok)}.st.warn{color:var(--warn)}.st.warn:before{background:var(--warn)}.st.bad{color:var(--bad)}.st.bad:before{background:var(--bad)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
-.card h2{margin:0 0 12px;font-size:13px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px;box-shadow:0 6px 18px -14px #000}
+.card h2{margin:0 0 14px;font-size:14px;font-weight:600;letter-spacing:-.01em}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.btn{border:1px solid var(--line2);background:#1a1c22;color:var(--tx);border-radius:8px;padding:8px 14px;font-weight:500}.btn:hover{background:#21242b}
-.btn.pri{background:var(--ac);color:var(--ac-tx);border-color:var(--ac);font-weight:600}.btn.pri:hover{filter:brightness(1.06)}
+.btn{border:1px solid var(--line2);background:#1a1c22;color:var(--tx);border-radius:8px;padding:8px 14px;font-weight:500}.btn:hover:not(:disabled){background:#242730;border-color:#3a3e48}.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.pri{background:var(--ac);color:var(--ac-tx);border-color:var(--ac);font-weight:600}.btn.pri:hover:not(:disabled){filter:brightness(1.07);background:var(--ac)}.btn.pri{box-shadow:0 4px 14px -6px rgba(211,242,106,.45)}
 .btn.sm{padding:4px 10px;font-size:12px}.btn:disabled{opacity:.45;cursor:not-allowed}
 .link{background:none;border:0;color:var(--mut);padding:6px 0;text-align:left}.link:hover{color:var(--tx)}
-.msg{padding:9px 11px;border-radius:8px;margin:10px 0;background:#1a1c22;font-size:12.5px}.msg.err{background:#2c1517;color:#f4aaaa}.msg.ok{background:#17261a;color:#a6e6b0}
-.pill{font-size:11px;padding:1px 8px;border-radius:99px;background:#1d2027;color:#b9bdc8}
+.msg{padding:10px 12px;border-radius:8px;margin:10px 0;background:#1a1c22;border:1px solid var(--line2);font-size:12.5px;line-height:1.5}.msg.err{background:#2a1416;border-color:#4a2226;color:#f4b3b3}.msg.ok{background:#15231a;border-color:#23422b;color:#a6e6b0}
+.pill{font-size:11px;padding:2px 9px;border-radius:99px;background:#1d2027;color:#b9bdc8;border:1px solid var(--line2);text-transform:none;letter-spacing:0;font-family:inherit}
 pre{white-space:pre-wrap;font-family:var(--mono);font-size:12px;color:#b9bdc8;margin:10px 0 0}
 .empty{color:var(--mut);padding:26px;text-align:center}
 
@@ -237,7 +248,7 @@ function historyTable(rows,limit){
   const tb=el('tbody');
   rows.slice(0,limit).forEach(r=>{const[l,c]=statOf(r.status);
     tb.append(el('tr',{},el('td',{},el('div',{style:'font-weight:600'},r.account),el('div',{class:'sub'},'Commande #'+r.order_id)),
-      el('td',{},el('div',{},r.action),el('div',{class:'sub'},r.platform)),
+      el('td',{},el('div',{style:'font-weight:500'},platL(r.platform)),el('div',{class:'sub'},cap(r.action))),
       el('td',{class:'mono mut'},(r.time_utc||'').slice(5)),el('td',{class:'mono'},money(r.reward)),
       el('td',{},el('span',{class:'st '+c},l))))});
   t.append(tb);if(!rows.length)return el('div',{class:'empty'},'Aucun historique correspondant.');return t}
@@ -277,7 +288,7 @@ function viewServices(m){
   const rows=S.services.filter(s=>!S.q||(s.name+s.platform+s.action).toLowerCase().includes(S.q.toLowerCase())).sort((a,b)=>a.platform.localeCompare(b.platform)||a.action.localeCompare(b.action));
   if(!S.status.has_token){m.append(el('div',{class:'msg err'},ERR.no_token));return}
   m.append(el('div',{class:'card',style:'padding:0;overflow:hidden'},rows.length?el('table',{},el('thead',{},el('tr',{},['SERVICE','RÉSEAU','ACTION','GAIN','OUVERTES','DÉLAI'].map(h=>el('th',{},h)))),
-    el('tbody',{},rows.map(s=>el('tr',{},el('td',{},el('div',{style:'font-weight:600'},s.name),el('div',{class:'sub'},'#'+s.service_id)),el('td',{},s.platform),el('td',{},s.action),
+    el('tbody',{},rows.map(s=>el('tr',{},el('td',{},el('div',{style:'font-weight:600'},s.name),el('div',{class:'sub'},'#'+s.service_id)),el('td',{},platL(s.platform)),el('td',{},cap(s.action)),
       el('td',{class:'mono'},money(s.reward)),el('td',{class:'mono'},s.available),el('td',{class:'mono'},s.delay+'s'))))):el('div',{class:'empty'},'Aucun service.')),
     el('div',{class:'mut',style:'margin:4px 2px'},'Les commentaires Instagram ne sont pas proposés aux logiciels : à faire sur le site/l\'app PR.SOCIAL.'))}
 
@@ -293,6 +304,10 @@ function addMessages(platform,d){
   if(platform==='instagram'&&ok)m.push({c:'',t:'Instagram : un nouveau compte doit d\'abord être confirmé (voir « Confirmation Instagram » ci-dessous). Le compte peut ne pas apparaître dans la liste tant qu\'il n\'est pas confirmé. Il doit aussi être public.'});
   return m}
 function renderAdd(out){out.replaceChildren(...(S.addMsgs||[]).map(x=>el('div',{class:'msg '+x.c},x.t,x.link?supportLinkEl():null)))}
+const CHK={passed:'Validé',skipped:'Validé',failed:'Échec',pending:'En attente',waiting:'En attente',checking:'En vérification',active:'Actif',paused:'En pause',banned:'Bloqué','à confirmer':'À confirmer'};
+const chkL=v=>CHK[v]||v;
+const PLAT={instagram:'Instagram',tiktok:'TikTok',twitter:'X / Twitter',youtube:'YouTube',telegram:'Telegram',facebook:'Facebook'};
+const platL=v=>PLAT[v]||cap(v||'');
 const CST={none:'Non confirmé',waiting:'Post à liker',checking:'Vérification en cours',failed:'Like non vu',confirmed:'Confirmé'};
 function fmtUntil(u){if(typeof u==='number'){const ms=u>1e12?u:u*1000;return new Date(ms).toLocaleString('fr-FR')}return String(u||'')}
 async function loadConfirm(box,post){
@@ -310,7 +325,7 @@ async function loadConfirm(box,post){
   box.replaceChildren(el('table',{},el('thead',{},el('tr',{},['COMPTE','ÉTAT','À FAIRE'].map(h=>el('th',{},h)))),
     el('tbody',{},acc.map(a=>el('tr',{},el('td',{style:'font-weight:600'},a.username),el('td',{},el('span',{class:'st '+(a.state==='confirmed'?'ok':a.state==='failed'?'bad':'warn')},CST[a.state]||a.state)),el('td',{},act(a)))))))}
 function viewAccounts(m){
-  const plat=el('select',{},['instagram','tiktok','twitter','youtube','telegram','facebook'].map(p=>el('option',{value:p},p+(Array.isArray(S.allowed)&&!S.allowed.includes(p)?' (non autorisé)':''))));
+  const plat=el('select',{},['instagram','tiktok','twitter','youtube','telegram','facebook'].map(p=>el('option',{value:p},platL(p)+(Array.isArray(S.allowed)&&!S.allowed.includes(p)?' (non autorisé)':''))));
   const ta=el('textarea',{placeholder:'Nom d\'utilisateur, @pseudo ou lien : un par ligne',style:'width:100%;min-height:86px;margin:10px 0'});
   const out=el('div'),cbox=el('div',{style:'padding:0 0 4px'}),extra=el('div');
   renderAdd(out);
@@ -321,15 +336,15 @@ function viewAccounts(m){
       S.addMsgs=[{c:'',t:'Liaison en cours…'}];renderAdd(out);
       const r=await api('/api/accounts/add',{platform:plat.value,usernames:names});
       if(!r.ok){S.addMsgs=[{c:'err',t:errText(r),link:r.error==='platform_not_allowed'}];
-        if(r.error==='platform_not_allowed'&&Array.isArray(r.extra&&r.extra.platforms)){S.allowed=r.extra.platforms;[...plat.options].forEach(o=>{o.textContent=o.value+(S.allowed.includes(o.value)?'':' (non autorisé)')})}
+        if(r.error==='platform_not_allowed'&&Array.isArray(r.extra&&r.extra.platforms)){S.allowed=r.extra.platforms;[...plat.options].forEach(o=>{o.textContent=platL(o.value)+(S.allowed.includes(o.value)?'':' (non autorisé)')})}
         renderAdd(out);return}
       S.addMsgs=addMessages(plat.value,r.data);
       await reloadAccounts()}},'Ajouter'),out));
   const rows=S.accounts.filter(a=>!S.q||(a.username+a.platform).toLowerCase().includes(S.q.toLowerCase()));
   const t=el('table',{},el('thead',{},el('tr',{},['COMPTE','RÉSEAU','STATUT','VÉRIFICATION','TÂCHES',''].map(h=>el('th',{},h)))),
-    el('tbody',{},rows.map(a=>el('tr',{},el('td',{style:'font-weight:600'},a.username),el('td',{},a.platform),
-      el('td',{},el('span',{class:'st '+(a.status==='active'?'ok':'bad')},a.status)),
-      el('td',{},el('span',{class:'st '+(['passed','skipped'].includes(a.check_status)?'ok':a.check_status==='failed'?'bad':'warn')},a.check_status),a.check_reason?el('span',{class:'mut'},' '+a.check_reason):null),
+    el('tbody',{},rows.map(a=>el('tr',{},el('td',{style:'font-weight:600'},a.username),el('td',{},platL(a.platform)),
+      el('td',{},el('span',{class:'st '+(a.status==='active'?'ok':'bad')},chkL(a.status))),
+      el('td',{},el('span',{class:'st '+(['passed','skipped'].includes(a.check_status)?'ok':a.check_status==='failed'?'bad':'warn')},chkL(a.check_status)),a.check_reason?el('span',{class:'mut'},' '+a.check_reason):null),
       el('td',{class:'mono'},a.tasks_completed),
       el('td',{},el('button',{class:'btn sm',onclick:async()=>{if(!confirm('Retirer '+a.username+' ?'))return;const u=await api('/api/accounts/unlink',{platform:a.platform,usernames:[a.username]});if(!u.ok)alert(errText(u));await reloadAccounts()}},'Retirer'))))));
   m.append(el('div',{class:'card',style:'padding:0;overflow:hidden'},rows.length?t:el('div',{class:'empty'},'Aucun compte dans la liste pour l\'instant. (Les comptes Instagram non confirmés apparaissent ci-dessous.)')),
@@ -391,7 +406,7 @@ function renderRight(){
     const tl=el('b',{id:'t-left'},left()+'s');
     const sd=S.services.find(s=>s.service_id===t.service_id);
     r.append(el('div',{class:'tk'},
-      el('div',{class:'ref'},el('span',{},t.account+' · COMMANDE #'+t.order_id),el('span',{class:'pill'},t.platform)),
+      el('div',{class:'ref'},el('span',{},t.account+' · COMMANDE #'+t.order_id),el('span',{class:'pill'},platL(t.platform))),
       el('h3',{},cap(t.action)),
       el('a',{class:'u',href:t.url,target:'_blank',rel:'noopener noreferrer',onclick:e=>{if(DESK){e.preventDefault();openLink(t)}}},t.url),
       el('div',{class:'box'},el('div',{class:'h'},el('span',{},'DÉTAILS'),el('span',{class:'mono'},sd?'#'+sd.service_id:'')),
@@ -404,7 +419,7 @@ function renderRight(){
       S.services.map(s=>el('option',{value:s.service_id,...(s.service_id==S.sel.service?{selected:''}:{})},`${s.name} · ${money(s.reward)}`)));
     const cur=S.services.find(x=>x.service_id==S.sel.service);
     const accs=cur?accountsFor(cur.platform):[];
-    const aSel=el('select',{onchange:e=>{S.sel.account=e.target.value}},accs.map(a=>el('option',{value:a.username,...(a.username===S.sel.account?{selected:''}:{})},`${a.username} (${a.check_status})`)));
+    const aSel=el('select',{onchange:e=>{S.sel.account=e.target.value}},accs.map(a=>el('option',{value:a.username,...(a.username===S.sel.account?{selected:''}:{})},`${a.username} (${chkL(a.check_status)})`)));
     r.append(el('div',{class:'tk'},
       el('div',{class:'sel'},sSel,aSel),
       el('button',{class:'btn pri',id:'w-go',style:'width:100%;padding:10px',onclick:()=>nextTask()},'Prendre la tâche'),
@@ -422,8 +437,8 @@ function renderRight(){
     el('div',{class:'stat'},el('span',{class:'mut'},'Gains (session)'),el('b',{},money(S.session.r)))));
   // Accounts waiting
   r.append(el('div',{class:'lbl'},'COMPTES'),el('div',{class:'group'},
-    S.accounts.length?S.accounts.slice(0,5).map((a,i)=>el('div',{class:'wi'},el('div',{class:'n'},i+1),el('div',{class:'t'},a.username,el('div',{class:'mut',style:'font-size:11px'},a.platform+' · '+a.tasks_completed+' tâches')),
-      el('span',{class:'st '+(['passed','skipped'].includes(a.check_status)?'ok':a.check_status==='failed'?'bad':'warn')},a.check_status))):el('div',{class:'empty',style:'padding:16px'},'Aucun compte pour l\'instant.')))}
+    S.accounts.length?S.accounts.slice(0,5).map((a,i)=>el('div',{class:'wi'},el('div',{class:'n'},i+1),el('div',{class:'t'},a.username,el('div',{class:'mut',style:'font-size:11px'},platL(a.platform)+' · '+a.tasks_completed+' tâches')),
+      el('span',{class:'st '+(['passed','skipped'].includes(a.check_status)?'ok':a.check_status==='failed'?'bad':'warn')},chkL(a.check_status)))):el('div',{class:'empty',style:'padding:16px'},'Aucun compte pour l\'instant.')))}
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
 
 function cooldown(sec){clearInterval(S.cool);S.coolTotal=sec;S.coolEnd=Date.now()+sec*1000;
