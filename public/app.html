@@ -146,16 +146,21 @@ const ERR={unauthorized:'Veuillez vous reconnecter.',no_token:'Aucune clé API. 
  account_paused:'Compte en pause (attente).',account_not_linked:'Compte non lié : ajoutez-le dans Comptes.',
  account_not_confirmed:'Instagram : le compte doit d\'abord être confirmé.',account_check_pending:'Vérification du compte en attente.',
  account_check_failed:'Le compte a échoué à la vérification.',service_id_invalid:'Service invalide : rechargez la liste.',
- platform_not_allowed:'Votre clé ne peut pas travailler sur ce réseau (contactez le support).',service_not_for_software:'Ce type d\'action n\'est pas proposé aux logiciels (à faire sur le site/l\'app).',
+ platform_not_allowed:'Votre clé n\'est pas autorisée sur ce réseau.',service_not_for_software:'Ce type d\'action n\'est pas proposé aux logiciels (à faire sur le site/l\'app).',
  order_not_taken:'Affectation expirée (600 s) : reprenez une tâche.',completion_not_registered:'Commande terminée ou annulée.',service_unavailable:'API momentanément indisponible.',
  no_active_task:'Aucune tâche active.',token_format:'La clé doit commencer par prsa_.',missing_params:'Choisissez un service et un compte.',network_error:'Impossible de joindre l\'API.',server_error:'Erreur du serveur.'};
-const errText=r=>(ERR[r.error]||r.error||'Erreur')+(r.retry_after?` (${r.retry_after}s)`:'');
+const SUPPORT='https://pr.social/support?do=new&topic=api_key';
+const supportLinkEl=()=>el('a',{href:SUPPORT,target:'_blank',rel:'noopener noreferrer',style:'margin-left:6px;text-decoration:underline'},'Ouvrir le support PR.SOCIAL');
+const errText=r=>{let t=ERR[r.error]||r.error||'Erreur';
+  if(r.error==='platform_not_allowed'){const p=r.extra&&r.extra.platforms;
+    t+=' '+(Array.isArray(p)?(p.length?'Réseaux autorisés pour votre clé : '+p.join(', ')+'.':'Aucun réseau n\'est activé pour l\'instant.'):'')+' Demandez son activation au support (ticket « API key »).'}
+  return t+(r.retry_after?` (${r.retry_after}s)`:'')};
 const money=n=>'$'+Number(n||0).toFixed(Number(n||0)<1?4:2);
 
 const DESK=window.prDesktop||null;
 /* ---------- state ---------- */
 const S={view:'work',services:[],accounts:[],hist:[],stats:null,status:{},health:false,task:null,
-  sel:{service:null,account:null},session:{n:0,r:0},filter:'all',q:'',auto:true,msg:null,dock:{open:false,url:'',title:'',loading:false,canGoBack:false,canGoForward:false},timer:null,cool:null,coolEnd:0};
+  sel:{service:null,account:null},session:{n:0,r:0},filter:'all',q:'',auto:true,msg:null,allowed:null,dock:{open:false,url:'',title:'',loading:false,canGoBack:false,canGoForward:false},timer:null,cool:null,coolEnd:0};
 const NAV=[['EXÉCUTION',[['work','En direct','live'],['accounts','Comptes','accounts'],['services','Services','services']]],
            ['HISTORIQUE',[['history','Historique & gains','history']]],
            ['SYSTÈME',[['settings','Paramètres','settings']]]];
@@ -274,13 +279,13 @@ function viewServices(m){
     el('div',{class:'mut',style:'margin:4px 2px'},'Les commentaires Instagram ne sont pas proposés aux logiciels : à faire sur le site/l\'app PR.SOCIAL.'))}
 
 function viewAccounts(m){
-  const plat=el('select',{},['tiktok','instagram','twitter','youtube','telegram','facebook'].map(p=>el('option',{value:p},p)));
+  const plat=el('select',{},['tiktok','instagram','twitter','youtube','telegram','facebook'].map(p=>el('option',{value:p},p+(Array.isArray(S.allowed)&&!S.allowed.includes(p)?' (non autorisé)':''))));
   const ta=el('textarea',{placeholder:'Nom d\'utilisateur, @pseudo ou lien : un par ligne',style:'width:100%;min-height:86px;margin:10px 0'});
   const out=el('div'),extra=el('div');
   m.append(el('div',{class:'card'},el('h2',{},'Lier vos comptes'),el('div',{class:'row'},plat),ta,
     el('button',{class:'btn pri',onclick:async()=>{
       const r=await api('/api/accounts/add',{platform:plat.value,usernames:ta.value.split('\n').map(s=>s.trim()).filter(Boolean)});
-      if(!r.ok){out.replaceChildren(el('div',{class:'msg err'},errText(r)));return}
+      if(!r.ok){out.replaceChildren(el('div',{class:'msg err'},errText(r),r.error==='platform_not_allowed'?supportLinkEl():null));if(r.error==='platform_not_allowed'&&Array.isArray(r.extra&&r.extra.platforms)){S.allowed=r.extra.platforms;[...plat.options].forEach(o=>{o.textContent=o.value+(S.allowed.includes(o.value)?'':' (non autorisé)')})}return}
       const d=r.data;out.replaceChildren(el('div',{class:'msg ok'},`Ajoutés : ${d.added} · Réactivés : ${d.reactivated} · Déjà à vous : ${d.already_yours} · Pris par d\'autres : ${(d.taken||[]).length} · Invalides : ${(d.invalid||[]).length} · Total : ${d.total_active}/${d.max_accounts}`));
       if(d.confirm)out.append(el('div',{class:'msg'},'Instagram : le compte doit d\'abord être confirmé (premier like).'));
       await reloadAccounts()}},'Ajouter'),out));
@@ -297,6 +302,13 @@ function viewAccounts(m){
       el('button',{class:'btn',onclick:async()=>{const c=await api('/api/limits');extra.replaceChildren(el('pre',{},c.ok?JSON.stringify(c.data,null,2):errText(c)))}},'Limites Instagram')),extra)}
 async function reloadAccounts(){const ac=await api('/api/accounts');S.accounts=ac.ok?ac.data.accounts:[];fixSel();renderAll()}
 
+async function diagKey(out){
+  out.replaceChildren(el('div',{class:'msg'},'Test en cours…'));
+  const h=await api('/api/limits');
+  if(h.ok){S.allowed=null;return out.replaceChildren(el('div',{class:'msg ok'},'Clé valide : Instagram est autorisé pour votre clé.'))}
+  if(h.error==='platform_not_allowed'){const p=h.extra&&h.extra.platforms;S.allowed=Array.isArray(p)?p:null;
+    return out.replaceChildren(el('div',{class:'msg err'},errText(h),supportLinkEl()))}
+  out.replaceChildren(el('div',{class:'msg err'},errText(h)))}
 function viewSettings(m){
   const inp=el('input',{type:'password',placeholder:'prsa_...',style:'width:340px;max-width:100%',autocomplete:'off'});const out=el('div');
   m.append(el('div',{class:'card'},el('h2',{},'Clé API PR.SOCIAL'),
@@ -304,7 +316,8 @@ function viewSettings(m){
     el('div',{class:'row'},inp,
       el('button',{class:'btn pri',onclick:async()=>{const r=await api('/api/token',{token:inp.value});inp.value='';
         out.replaceChildren(el('div',{class:'msg '+(r.ok?'ok':'err')},r.ok?'Enregistrée.':errText(r)));if(r.ok)await loadBase()}},'Enregistrer'),
-      el('button',{class:'btn',onclick:async()=>{await api('/api/token',{token:''});await loadBase()}},'Supprimer')),out,
+      el('button',{class:'btn',onclick:async()=>{await api('/api/token',{token:''});await loadBase()}},'Supprimer'),
+      el('button',{class:'btn',onclick:()=>diagKey(out)},'Tester la clé')),out,
     el('div',{class:'mut',style:'margin-top:10px'},'Stockée chiffrée (AES-256-GCM) dans Supabase, lisible uniquement par le serveur ; elle n\'est envoyée qu\'à api.pr.social. Ne la partagez avec personne.')),
     el('div',{class:'card'},el('h2',{},'Navigateur intégré (application de bureau)'),
       el('div',{class:'mut'},DESK?'Actif : les liens s\'ouvrent dans cette application. Les cookies/sessions sont séparés pour chaque compte (connexion une seule fois par compte).':'Seule l\'application de bureau (dossier "desktop" du dépôt) permet d\'ouvrir le navigateur dans l\'app, car Instagram et TikTok interdisent l\'affichage en iframe. Sur le site web, le lien s\'ouvre dans une petite fenêtre (popup).')),
