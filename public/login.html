@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="mg">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PR.SOCIAL Desk - Hiditra</title>
+<title>PR.SOCIAL Desk - Connexion</title>
 <style>
 :root{--bg:#0f1115;--card:#171a21;--line:#262b36;--tx:#e8eaf0;--mut:#8b93a7;--ac:#f97316}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
@@ -19,23 +19,23 @@ button{width:100%;border:0;border-radius:8px;padding:10px;font:inherit;font-weig
 <body>
 <form class="card" id="f">
   <h1>PR<span>.</span>SOCIAL Desk</h1>
-  <p>Midira na mamoròna kaonty.</p>
-  <input id="e" type="email" placeholder="Mailaka" autocomplete="email" required>
-  <input id="p" type="password" placeholder="Tenimiafina (8+ tarehintsoratra)" autocomplete="current-password" minlength="8" required>
-  <button class="p" type="submit">Hiditra</button>
-  <button class="s" type="button" id="su">Mamoròna kaonty</button>
+  <p>Connectez-vous ou créez un compte.</p>
+  <input id="e" type="email" placeholder="E-mail" autocomplete="email" required>
+  <input id="p" type="password" placeholder="Mot de passe (8 caractères min.)" autocomplete="current-password" minlength="8" required>
+  <button class="p" type="submit">Se connecter</button>
+  <button class="s" type="button" id="su">Créer un compte</button>
   <div id="m"></div>
 </form>
 <script>
 const $=s=>document.querySelector(s);
-const MSG={invalid_credentials:'Mailaka na tenimiafina diso.',signup_closed:'Tsy misokatra ny famoronana kaonty.',weak_or_missing:'Fenoy ny mailaka sy ny tenimiafina (8+).',signup_failed:'Tsy nahomby ny famoronana kaonty.',forbidden:'Tsy nekena.'};
+const MSG={invalid_credentials:'E-mail ou mot de passe incorrect.',signup_closed:'La création de compte n\'est pas ouverte pour cet e-mail.',weak_or_missing:'Renseignez l\'e-mail et un mot de passe (8 caractères min.).',signup_failed:'Échec de la création du compte.',forbidden:'Refusé.'};
 function show(t,c){const m=$('#m');m.textContent=t;m.className=c}
 async function go(path){
   show('…','ok');
   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRDesk':'1'},body:JSON.stringify({email:$('#e').value,password:$('#p').value})});
   const d=await r.json().catch(()=>({}));
-  if(!d.ok)return show(MSG[d.error]||d.message||'Hadisoana','err');
-  if(d.needs_confirmation)return show('Voaforona. Jereo ny mailakao hanamarina azy, dia midira.','ok');
+  if(!d.ok)return show(MSG[d.error]||d.message||'Erreur','err');
+  if(d.needs_confirmation)return show('Compte créé. Vérifiez votre boîte mail pour confirmer, puis connectez-vous.','ok');
   location.href='/';
 }
 $('#f').onsubmit=e=>{e.preventDefault();go('/api/auth/login')};
