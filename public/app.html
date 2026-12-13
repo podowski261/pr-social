@@ -155,7 +155,7 @@ async function api(path,body){
 const ERR={unauthorized:'Veuillez vous reconnecter.',no_token:'Aucune clé API. Ajoutez-la dans Paramètres.',api_token_invalid:'Clé API invalide ou désactivée.',
  empty:'Aucune commande disponible pour le moment.',flood:'Trop rapide : veuillez patienter.',account_limit:'Limite du compte atteinte (attente).',
  account_paused:'Compte en pause (attente).',account_not_linked:'Compte non lié : ajoutez-le dans Comptes.',
- account_not_confirmed:'Instagram : le compte doit d\'abord être confirmé.',account_check_pending:'Vérification du compte en attente.',
+ confirm_unavailable:'Aucun post à liker n\'est disponible pour le moment : prenez plutôt une tâche « like » (service Instagram Likes) dans « Prochaine tâche ».',account_not_confirmed:'Instagram : le compte doit d\'abord être confirmé.',account_check_pending:'Vérification du compte en attente.',
  account_check_failed:'Le compte a échoué à la vérification.',service_id_invalid:'Service invalide : rechargez la liste.',
  platform_not_allowed:'Votre clé n\'est pas autorisée sur ce réseau.',service_not_for_software:'Ce type d\'action n\'est pas proposé aux logiciels (à faire sur le site/l\'app).',
  order_not_taken:'Affectation expirée (600 s) : reprenez une tâche.',completion_not_registered:'Commande terminée ou annulée.',service_unavailable:'API momentanément indisponible.',
@@ -185,14 +185,23 @@ async function loadBase(){
   if(sv.ok){const cf=await api('/api/confirm');setExtra(cf.ok&&cf.data&&Array.isArray(cf.data.accounts)?cf.data.accounts:[])}
   if(S.status.active){const t=Object.values(S.status.active)[0];if(t&&!S.task)S.task=t}
   if(!S.sel.service&&S.services.length)S.sel.service=S.services[0].service_id;
-  fixSel();
+  fixSel();preferLike();
   if(!sv.ok&&sv.error!=='no_token')S.msg={t:errText(sv),c:'err'};
   $('#av').textContent=((st&&st.user)||'?').slice(0,2).toUpperCase();
   renderAll();if(DESK&&S.task&&!S.dock.open)openLink(S.task)}
 async function refreshData(){const [stats,hist]=await Promise.all([api('/api/stats'),api('/api/history?n=200')]);S.stats=stats;S.hist=hist.rows||[];renderMain();renderSide();renderRight()}
 function accountsFor(pid){const have=new Set(S.accounts.map(a=>a.username));
   return S.accounts.filter(a=>a.status==='active'&&a.platform===pid).concat((S.extraAcc||[]).filter(a=>a.platform===pid&&!have.has(a.username)))}
-function setExtra(list){S.extraAcc=(list||[]).filter(a=>a.state!=='confirmed').map(a=>({username:a.username,platform:'instagram',status:'active',check_status:'à confirmer',tasks_completed:0}));fixSel()}
+function setExtra(list){S.unconf=new Set((list||[]).filter(a=>a.state!=='confirmed').map(a=>a.username));S.extraAcc=(list||[]).filter(a=>a.state!=='confirmed').map(a=>({username:a.username,platform:'instagram',status:'active',check_status:'à confirmer',tasks_completed:0}));fixSel()}
+// Un compte Instagram non confirmé ne peut faire qu'un « like » (examen) : on présélectionne ce service.
+function preferLike(){
+  const cur=S.services.find(x=>x.service_id==S.sel.service);
+  const uc=S.unconf||new Set();
+  const need=S.accounts.some(a=>a.platform==='instagram'&&a.status==='active'&&uc.has(a.username));
+  if(!need||(cur&&cur.platform==='instagram'&&cur.action==='like'&&uc.has(S.sel.account)))return;
+  const like=S.services.find(x=>x.platform==='instagram'&&x.action==='like');
+  if(like){S.sel.service=like.service_id;S.sel.account=null;fixSel();
+    const first=accountsFor('instagram').find(a=>uc.has(a.username));if(first)S.sel.account=first.username}}
 function fixSel(){const s=S.services.find(x=>x.service_id==S.sel.service);const list=s?accountsFor(s.platform):[];
   if(!list.find(a=>a.username===S.sel.account))S.sel.account=list[0]?list[0].username:null}
 
@@ -313,10 +322,11 @@ function fmtUntil(u){if(typeof u==='number'){const ms=u>1e12?u:u*1000;return new
 async function loadConfirm(box,post){
   box.replaceChildren(el('div',{class:'mut'},'Chargement…'));
   const c=await api('/api/confirm'+(post?'?post=1':''));
+  if(!c.ok&&c.error==='confirm_unavailable'&&post){await loadConfirm(box,false);box.prepend(el('div',{class:'msg'},errText(c)));return}
   if(!c.ok)return box.replaceChildren(el('div',{class:'msg err'},errText(c),c.error==='platform_not_allowed'?supportLinkEl():null));
   const d=c.data||{};
   if(d.required===false)return box.replaceChildren(el('div',{class:'msg ok'},'Aucune confirmation Instagram nécessaire pour le moment.'));
-  const acc=d.accounts||[];setExtra(acc);renderRight();
+  const acc=d.accounts||[];setExtra(acc);preferLike();renderRight();
   if(!acc.length)return box.replaceChildren(el('div',{class:'msg ok'},'Aucun compte Instagram en attente de confirmation.'+((d.not_linked||[]).length?' Non liés à votre clé : '+NAMES(d.not_linked)+'.':'')));
   const act=a=>a.state==='waiting'?el('span',{},'Likez ce post avant '+fmtUntil(a.until)+' : ',el('a',{href:a.post_url,target:'_blank',rel:'noopener noreferrer',style:'text-decoration:underline'},'ouvrir le post'))
     :a.state==='checking'?'Patientez '+(a.retry_after||60)+' s, la vérification est en cours.'
@@ -355,7 +365,9 @@ function viewAccounts(m){
       el('button',{class:'btn',onclick:async()=>{const c=await api('/api/limits');extra.replaceChildren(el('pre',{},c.ok?JSON.stringify(c.data,null,2):errText(c)))}},'Limites Instagram')),extra);
   if(S.accounts.some(a=>a.platform==='instagram')||(S.addMsgs||[]).some(x=>/Instagram/.test(x.t)))loadConfirm(cbox,false);
   else cbox.replaceChildren(el('div',{class:'mut'},'Cliquez sur « Actualiser » pour voir les comptes Instagram en attente de confirmation.'))}
-async function reloadAccounts(){const ac=await api('/api/accounts');S.accounts=ac.ok?ac.data.accounts:[];fixSel();renderAll()}
+async function reloadAccounts(){const ac=await api('/api/accounts');S.accounts=ac.ok?ac.data.accounts:[];S.msg=null;
+  const cf=await api('/api/confirm');if(cf.ok&&cf.data&&Array.isArray(cf.data.accounts))setExtra(cf.data.accounts);
+  fixSel();preferLike();renderAll()}
 
 async function diagKey(out){
   out.replaceChildren(el('div',{class:'msg'},'Test en cours…'));
