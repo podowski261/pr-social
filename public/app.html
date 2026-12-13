@@ -171,7 +171,7 @@ const money=n=>'$'+Number(n||0).toFixed(Number(n||0)<1?4:2);
 const DESK=window.prDesktop||null;
 /* ---------- state ---------- */
 const S={view:'work',services:[],accounts:[],hist:[],stats:null,status:{},health:false,task:null,
-  sel:{service:null,account:null},session:{n:0,r:0},filter:'all',q:'',auto:true,msg:null,allowed:null,dock:{open:false,url:'',title:'',loading:false,canGoBack:false,canGoForward:false},timer:null,cool:null,coolEnd:0};
+  sel:{service:null,account:null},session:{n:0,r:0,t0:Date.now()},opened:null,filter:'all',q:'',auto:true,msg:null,allowed:null,dock:{open:false,url:'',title:'',loading:false,canGoBack:false,canGoForward:false},timer:null,cool:null,coolEnd:0};
 const NAV=[['EXÉCUTION',[['work','En direct','live'],['accounts','Comptes','accounts'],['services','Services','services']]],
            ['HISTORIQUE',[['history','Historique & gains','history']]],
            ['SYSTÈME',[['settings','Paramètres','settings']]]];
@@ -414,6 +414,7 @@ function viewSettings(m){
 
 /* ---------- browser anatiny (application desktop) ---------- */
 function openLink(t){
+  S.opened=t.order_id;
   if(DESK){S.view='work';S.dock={open:true,url:t.url,title:'',loading:true,canGoBack:false,canGoForward:false};renderAll();DESK.open(t.url,t.account)}
   else window.open(t.url,'prdesk_browser','popup=yes,width=520,height=880,noopener,noreferrer')}
 function closeDock(){if(DESK&&S.dock.open){S.dock.open=false;DESK.close();renderMain()}}
@@ -441,10 +442,11 @@ function renderRight(){
     r.append(el('div',{class:'tk'},
       el('div',{class:'ref'},el('span',{},t.account+' · COMMANDE #'+t.order_id),el('span',{class:'pill'},platL(t.platform))),
       el('h3',{},cap(t.action)),
-      el('a',{class:'u',href:t.url,target:'_blank',rel:'noopener noreferrer',onclick:e=>{if(DESK){e.preventDefault();openLink(t)}}},t.url),
+      el('a',{class:'u',href:t.url,target:'_blank',rel:'noopener noreferrer',onclick:e=>{S.opened=t.order_id;if(DESK){e.preventDefault();openLink(t)}}},t.url),
       el('div',{class:'box'},el('div',{class:'h'},el('span',{},'DÉTAILS'),el('span',{class:'mono'},sd?'#'+sd.service_id:'')),
         el('div',{class:'b'},el('div',{},el('span',{class:'mut'},'Gain'),el('b',{},money(t.reward))),el('div',{},el('span',{class:'mut'},'Temps restant'),tl),el('div',{},el('span',{class:'mut'},'Pause après'),el('b',{},t.retry_after+'s')))),
       el('div',{class:'acts'},el('button',{class:'btn pri',onclick:()=>finish('done')},'C\'est fait'),el('button',{class:'btn',onclick:()=>openLink(t)},DESK?'Ouvrir dans l\'app':'Ouvrir le lien')),
+      el('div',{class:'mut',style:'margin-top:8px;font-size:11.5px'},'Raccourcis : O ouvrir · D c\'est fait · I ignorer · N tâche suivante · ? aide'),
       el('div',{class:'row',style:'margin-top:8px;gap:16px'},el('button',{class:'link',onclick:()=>finish('skip')},'Ignorer'),el('button',{class:'link',style:'color:#f08a8a',onclick:()=>finish('broken')},'Lien cassé'))));
     clearInterval(S.timer);S.timer=setInterval(()=>{const e=$('#t-left');if(!e){clearInterval(S.timer);return}const l=left();e.textContent=l>0?l+'s':'expirée';if(l<=0)e.style.color='var(--bad)'},1000);
   }else{
@@ -467,11 +469,16 @@ function renderRight(){
     el('div',{class:'stat'},el('span',{class:'mut'},'Commandes ouvertes'),el('b',{},cs?cs.available:'—')),
     el('div',{class:'stat'},el('span',{class:'mut'},'Pause / action'),el('b',{},cs?cs.delay+'s':'—')),
     el('div',{class:'stat'},el('span',{class:'mut'},'Terminées (session)'),el('b',{},S.session.n)),
-    el('div',{class:'stat'},el('span',{class:'mut'},'Gains (session)'),el('b',{},money(S.session.r)))));
+    el('div',{class:'stat'},el('span',{class:'mut'},'Gains (session)'),el('b',{},money(S.session.r))),
+    el('div',{class:'stat'},el('span',{class:'mut'},'Gain / heure'),el('b',{id:'gph'},gph())),
+    el('div',{class:'stat'},el('span',{class:'mut'},'Durée de session'),el('b',{id:'sdur'},sdur()))));
   // Accounts waiting
   r.append(el('div',{class:'lbl'},'COMPTES'),el('div',{class:'group'},
     S.accounts.length?S.accounts.slice(0,5).map((a,i)=>el('div',{class:'wi'},el('div',{class:'n'},i+1),el('div',{class:'t'},a.username,el('div',{class:'mut',style:'font-size:11px'},platL(a.platform)+' · '+a.tasks_completed+' tâches')),
       el('span',{class:'st '+(['passed','skipped'].includes(a.check_status)?'ok':a.check_status==='failed'?'bad':'warn')},chkL(a.check_status)))):el('div',{class:'empty',style:'padding:16px'},'Aucun compte pour l\'instant.')))}
+function sdur(){const m=Math.floor((Date.now()-S.session.t0)/60000);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')}
+function gph(){const h=(Date.now()-S.session.t0)/3600000;return h<1/60||!S.session.n?'—':money(S.session.r/h)+' /h'}
+setInterval(()=>{const a=$('#gph'),b=$('#sdur');if(a)a.textContent=gph();if(b)b.textContent=sdur()},15000);
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
 
 function cooldown(sec){clearInterval(S.cool);S.coolTotal=sec;S.coolEnd=Date.now()+sec*1000;
@@ -502,6 +509,28 @@ async function finish(kind){
   if(kind==='done'){S.session.n++;if(r.status!=='on_check')S.session.r+=r.reward;
     S.msg={t:r.status==='on_check'?'Reçu : payé une fois vu par le contrôle (Instagram).':`Payée +${money(r.reward)}`,c:'ok'};renderRight();await refreshData();cooldown(r.wait||15)}
   else{S.msg={t:kind==='skip'?'Tâche ignorée.':'Lien signalé comme cassé.',c:''};renderRight();await refreshData();if(S.auto)nextTask()}}
+
+/* ---------- raccourcis clavier ---------- */
+function showHelp(){const o=el('div',{style:'position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:50',onclick:()=>o.remove()},
+  el('div',{class:'card',style:'min-width:320px;margin:0',onclick:e=>e.stopPropagation()},el('h2',{},'Raccourcis clavier'),
+    ...[['N','Prendre la tâche / suivante'],['O','Ouvrir le lien de la tâche'],['D','« C\'est fait » (après avoir ouvert le lien)'],['I','Ignorer la tâche'],['1–5','Changer de vue'],['?','Cette aide'],['Échap','Fermer']].map(([k,t])=>
+      el('div',{class:'row',style:'padding:4px 0'},el('span',{class:'pill mono',style:'min-width:44px;text-align:center'},k),el('span',{},t))),
+    el('button',{class:'btn',style:'margin-top:10px',onclick:()=>o.remove()},'Fermer')));
+  document.body.append(o)}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const tag=(e.target.tagName||'').toLowerCase();if(['input','textarea','select'].includes(tag)||e.target.isContentEditable)return;
+  const k=e.key.toLowerCase(),t=S.task;
+  if(e.key==='Escape'){document.querySelectorAll('body>div[style*="fixed"]').forEach(x=>x.remove());return}
+  if(e.key==='?'){showHelp();return}
+  const views=['work','accounts','services','history','settings'];
+  if(/^[1-5]$/.test(e.key)){go(views[+e.key-1]);return}
+  if(k==='n'&&!t){nextTask();return}
+  if(!t)return;
+  if(k==='o'){openLink(t);return}
+  if(k==='i'){finish('skip');return}
+  if(k==='d'){if(S.opened!==t.order_id){setMsg('Ouvrez d\'abord le lien (touche O) et faites l\'action avant « C\'est fait ».','err');return}finish('done')}
+});
 
 /* ---------- init ---------- */
 $('#av').onclick=async()=>{if(!confirm('Se déconnecter ?'))return;await api('/api/auth/logout',{});location.href='/login'};
